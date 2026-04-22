@@ -1,60 +1,23 @@
 package main
 
 import (
-	"fmt"
-	"log"
-	"net/http"
-	"os"
-
-	"github.com/gorilla/mux"
-	"github.com/joho/godotenv"
-	"gorm.io/driver/postgres"
-	"gorm.io/gorm"
+	_ "main/docs"
+	"main/internal/db"
+	"main/server"
 )
 
-type Server struct {
-	listenAddr string
-	db         *gorm.DB
-}
+// @title           Periodization API
+// @version         1.0
+// @description     Swagger for my periodization app
 
-func (s *Server) Setup() error {
-	m := mux.NewRouter()
+// @host      localhost:8082
 
-	m.HandleFunc("/programa")
+// @securityDefinitions.basic  BasicAuth
 
-	log.Println("Server listening at", s.listenAddr)
-	return http.ListenAndServe(s.listenAddr, m)
-}
-
-func NewServer(listenAddr string, db *gorm.DB) *Server {
-	return &Server{listenAddr: listenAddr, db: db}
-}
-
-func GetConn() *gorm.DB {
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("Error loading .env file:", err)
-	}
-
-	dsn := fmt.Sprintf(
-		"host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
-		os.Getenv("DB_HOST"),
-		os.Getenv("DB_USER"),
-		os.Getenv("DB_PASSWORD"),
-		os.Getenv("DB_NAME"),
-		os.Getenv("DB_PORT"),
-	)
-
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
-	if err != nil {
-		panic(err)
-	}
-
-	return db
-}
-
+// @externalDocs.description  OpenAPI
+// @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
-	conn := GetConn()
-	s := NewServer(":8082", conn)
+	conn := db.GetConn()
+	s := server.NewServer(":8082", conn)
 	s.Setup()
 }

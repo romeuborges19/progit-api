@@ -15,7 +15,7 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
-        "/programa": {
+        "/program": {
             "post": {
                 "consumes": [
                     "application/json"
@@ -40,10 +40,51 @@ const docTemplate = `{
                 ],
                 "responses": {}
             }
+        },
+        "/program/{id}/training-block": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Criar novo bloco",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingBlockCreate"
+                        }
+                    }
+                ],
+                "responses": {}
+            }
         }
     },
     "definitions": {
         "domain.ProgramCreate": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.TrainingBlockCreate": {
             "type": "object",
             "properties": {
                 "name": {

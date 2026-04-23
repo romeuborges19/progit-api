@@ -4,6 +4,11 @@ definitions:
       name:
         type: string
     type: object
+  domain.TrainingBlockCreate:
+    properties:
+      name:
+        type: string
+    type: object
 externalDocs:
   description: OpenAPI
   url: https://swagger.io/resources/open-api/
@@ -14,7 +19,7 @@ info:
   title: Periodization API
   version: "1.0"
 paths:
-  /programa:
+  /program:
     post:
       consumes:
       - application/json
@@ -29,6 +34,28 @@ paths:
       - application/json
       responses: {}
       summary: Criar novo programa
+      tags:
+      - Programa
+  /program/{id}/training-block:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.TrainingBlockCreate'
+      produces:
+      - application/json
+      responses: {}
+      summary: Criar novo bloco
       tags:
       - Programa
 securityDefinitions:

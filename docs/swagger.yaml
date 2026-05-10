@@ -1,4 +1,18 @@
 definitions:
+  domain.ExerciseCreate:
+    properties:
+      name:
+        type: string
+      targetedMuscles:
+        items:
+          type: integer
+        type: array
+    type: object
+  domain.MuscleCreate:
+    properties:
+      name:
+        type: string
+    type: object
   domain.ProgramCreate:
     properties:
       name:
@@ -6,6 +20,18 @@ definitions:
     type: object
   domain.TrainingBlockCreate:
     properties:
+      name:
+        type: string
+    type: object
+  domain.TrainingWeekCreate:
+    properties:
+      name:
+        type: string
+    type: object
+  domain.WorkoutCreate:
+    properties:
+      focus:
+        type: string
       name:
         type: string
     type: object
@@ -19,6 +45,58 @@ info:
   title: Periodization API
   version: "1.0"
 paths:
+  /exercise:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses: {}
+      summary: Listar exercícios
+      tags:
+      - Exercício
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.ExerciseCreate'
+      produces:
+      - application/json
+      responses: {}
+      summary: Criar novo exercício
+      tags:
+      - Exercício
+  /muscle:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses: {}
+      summary: Listar músculos
+      tags:
+      - Músculo
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.MuscleCreate'
+      produces:
+      - application/json
+      responses: {}
+      summary: Criar novo músculo
+      tags:
+      - Músculo
   /program:
     post:
       consumes:
@@ -56,6 +134,60 @@ paths:
       - application/json
       responses: {}
       summary: Criar novo bloco
+      tags:
+      - Programa
+  /program/{id}/training-block/{training_block_id}/week:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training week ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.TrainingWeekCreate'
+      produces:
+      - application/json
+      responses: {}
+      summary: Criar nova semana
+      tags:
+      - Programa
+  /program/{id}/training-block/{training_block_id}/week/{week_id}/workout:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training week ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.WorkoutCreate'
+      produces:
+      - application/json
+      responses: {}
+      summary: Criar novo treino
       tags:
       - Programa
 securityDefinitions:

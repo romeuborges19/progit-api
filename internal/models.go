@@ -40,12 +40,14 @@ type Workout struct {
 }
 
 type WorkoutExercise struct {
-	ID        uint
-	RPE       *float32
-	Weight    *float32
-	RIR       *float32
-	WorkoutID uint
-	Workout   Workout
+	ID         uint
+	RPE        *float32
+	Weight     *float32
+	RIR        *float32
+	WorkoutID  uint
+	Workout    Workout
+	ExerciseID uint
+	Exercise   Exercise
 }
 
 type Session struct {

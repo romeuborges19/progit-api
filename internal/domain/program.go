@@ -18,3 +18,50 @@ type TrainingBlock struct {
 	Name    string  `json:"name"`
 	Program Program `json:"program"`
 }
+
+type TrainingWeekCreate struct {
+	Name string
+}
+
+type TrainingWeek struct {
+	ID            uint          `json:"id"`
+	Name          string        `json:"name"`
+	TrainingBlock TrainingBlock `json:"training_block"`
+}
+
+type WorkoutCreate struct {
+	Name  string
+	Focus string
+}
+
+type Workout struct {
+	ID           uint         `json:"id"`
+	Name         string       `json:"name"`
+	Focus        string       `json:"focus"`
+	TrainingWeek TrainingWeek `json:"training_week"`
+}
+
+type MuscleCreate struct {
+	Name string
+}
+
+type Muscle struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
+type ExerciseCreate struct {
+	Name            string
+	TargetedMuscles []uint
+}
+
+type Exercise struct {
+	ID              uint     `json:"id"`
+	Name            string   `json:"name"`
+	TargetedMuscles []Muscle `json:"muscles"`
+}
+
+type ExerciseOutput struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}

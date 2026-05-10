@@ -15,6 +15,84 @@ const docTemplate = `{
     "host": "{{.Host}}",
     "basePath": "{{.BasePath}}",
     "paths": {
+        "/exercise": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Exercício"
+                ],
+                "summary": "Listar exercícios",
+                "responses": {}
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Exercício"
+                ],
+                "summary": "Criar novo exercício",
+                "parameters": [
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.ExerciseCreate"
+                        }
+                    }
+                ],
+                "responses": {}
+            }
+        },
+        "/muscle": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Músculo"
+                ],
+                "summary": "Listar músculos",
+                "responses": {}
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Músculo"
+                ],
+                "summary": "Criar novo músculo",
+                "parameters": [
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.MuscleCreate"
+                        }
+                    }
+                ],
+                "responses": {}
+            }
+        },
         "/program": {
             "post": {
                 "consumes": [
@@ -73,9 +151,111 @@ const docTemplate = `{
                 ],
                 "responses": {}
             }
+        },
+        "/program/{id}/training-block/{training_block_id}/week": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Criar nova semana",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training week ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingWeekCreate"
+                        }
+                    }
+                ],
+                "responses": {}
+            }
+        },
+        "/program/{id}/training-block/{training_block_id}/week/{week_id}/workout": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Criar novo treino",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training week ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.WorkoutCreate"
+                        }
+                    }
+                ],
+                "responses": {}
+            }
         }
     },
     "definitions": {
+        "domain.ExerciseCreate": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "targetedMuscles": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "domain.MuscleCreate": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "domain.ProgramCreate": {
             "type": "object",
             "properties": {
@@ -87,6 +267,25 @@ const docTemplate = `{
         "domain.TrainingBlockCreate": {
             "type": "object",
             "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.TrainingWeekCreate": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.WorkoutCreate": {
+            "type": "object",
+            "properties": {
+                "focus": {
+                    "type": "string"
+                },
                 "name": {
                     "type": "string"
                 }

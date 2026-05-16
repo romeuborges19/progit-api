@@ -67,6 +67,22 @@ func (s Service) FindTrainingWeekWithProgram(id string, blockId string, programI
 	}
 }
 
+func (s Service) ListPrograms() []domain.Program {
+	var programs []Program
+	err := s.DB.Raw("SELECT id, name FROM programs").Scan(&programs).Error
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	var programsDTO []domain.Program
+	for _, p := range programs {
+		programsDTO = append(programsDTO, domain.Program(p))
+
+	}
+
+	return programsDTO
+}
+
 func (s Service) CreateProgram(program domain.ProgramCreate) domain.Program {
 	p := Program{Name: program.Name}
 	err := s.DB.Create(&p).Error
@@ -211,5 +227,45 @@ func (s Service) CreateExercise(exercise domain.ExerciseCreate) (domain.Exercise
 		ID:              e.ID,
 		Name:            e.Name,
 		TargetedMuscles: muscles,
+	}, nil
+}
+
+func (s Service) GetWorkoutById(id string) (domain.Workout, error) {
+	var workout Workout
+	err := s.DB.Raw(
+		"SELECT id, name, focus, training_week_id FROM workouts WHERE id = ?",
+		id,
+	).Scan(&workout).Error
+	if err != nil {
+		return domain.Workout{}, err
+	}
+
+	return domain.Workout(workout), err
+}
+
+func (s Service) AddExerciseToWorkout(we domain.WorkoutExerciseCreate, workoutId string) (domain.WorkoutExercise, error) {
+	workout, err := s.GetWorkoutById(workoutId)
+	if err != nil {
+		return nil, err
+	}
+
+	workoutExercise := WorkoutExercise{
+		WorkoutID:  workout.ID,
+		ExerciseID: we.ExerciseID,
+		RIR:        &we.RIR,
+		RPE:        &we.RPE,
+		Weight:     &we.Weight,
+	}
+	err = s.DB.Create(&workoutExercise).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return domain.WorkoutExercise{
+		ID:       workoutExercise.ID,
+		Exercise: domain.ExerciseOutput(workoutExercise.Exercise),
+		RIR:      *workoutExercise.RIR,
+		RPE:      *workoutExercise.RPE,
+		Weight:   *workoutExercise.Weight,
 	}, nil
 }

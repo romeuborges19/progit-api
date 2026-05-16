@@ -65,3 +65,19 @@ type ExerciseOutput struct {
 	ID   uint   `json:"id"`
 	Name string `json:"name"`
 }
+
+type WorkoutExerciseCreate struct {
+	ExerciseID uint
+	RPE        float32
+	Weight     float32
+	RIR        float32
+}
+
+type WorkoutExercise struct {
+	ID       uint
+	Exercise ExerciseOutput
+	Workout  Workout
+	RPE      float32
+	Weight   float32
+	RIR      float32
+}

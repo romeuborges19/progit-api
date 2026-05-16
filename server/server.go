@@ -2,7 +2,7 @@ package server
 
 import (
 	"log"
-	"main/internal"
+	"main/internal/handlers"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -18,7 +18,7 @@ type Server struct {
 func (s *Server) Setup() error {
 	m := mux.NewRouter()
 
-	h := internal.NewHandler(s.db)
+	h := handlers.NewHandler(s.db)
 	h.Register(m)
 
 	m.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)

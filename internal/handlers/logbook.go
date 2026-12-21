@@ -8,6 +8,7 @@ import (
 
 // @Summary  Iniciar sessão de treino
 // @Tags     Logbook
+// @Security BearerAuth
 // @Accept   json
 // @Produce  json
 // @Param    workout_id path int true "workout ID"
@@ -25,7 +26,7 @@ func (h *Handler) startSession(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	session, err := h.service.StartSession(r.Context(), ids[0], in)
+	session, err := h.service.StartSession(r.Context(), h.userID(r), ids[0], in)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -35,6 +36,7 @@ func (h *Handler) startSession(w http.ResponseWriter, r *http.Request) {
 
 // @Summary  Registrar série executada
 // @Tags     Logbook
+// @Security BearerAuth
 // @Accept   json
 // @Produce  json
 // @Param    session_id path int true "session ID"
@@ -52,7 +54,7 @@ func (h *Handler) logSessionSet(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	set, err := h.service.LogSessionSet(r.Context(), ids[0], in)
+	set, err := h.service.LogSessionSet(r.Context(), h.userID(r), ids[0], in)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -62,6 +64,7 @@ func (h *Handler) logSessionSet(w http.ResponseWriter, r *http.Request) {
 
 // @Summary  Finalizar sessão
 // @Tags     Logbook
+// @Security BearerAuth
 // @Accept   json
 // @Produce  json
 // @Param    session_id path int true "session ID"
@@ -79,7 +82,7 @@ func (h *Handler) finishSession(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, err)
 		return
 	}
-	session, err := h.service.FinishSession(r.Context(), ids[0], in)
+	session, err := h.service.FinishSession(r.Context(), h.userID(r), ids[0], in)
 	if err != nil {
 		h.writeError(w, err)
 		return

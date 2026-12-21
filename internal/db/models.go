@@ -26,30 +26,32 @@ type Muscle struct {
 }
 
 type Program struct {
-	ID   int32
-	Name string
+	ID       int32
+	Name     string
+	AuthorID int32
 }
 
 type Session struct {
 	ID         int32
-	WorkoutID  int32
+	WorkoutID  *int32
 	StartedAt  time.Time
 	FinishedAt *time.Time
 	Notes      *string
+	UserID     int32
 }
 
 type SessionSet struct {
-	ID            int32
-	SessionID     int32
-	ExerciseID    int32
-	WorkoutSetID  *int32
-	ExerciseOrder int32
-	SetNumber     int32
-	Reps          int32
-	Weight        float64
-	RPE           *float64
-	RIR           *float64
-	Notes         *string
+	ID                int32
+	SessionID         int32
+	ExerciseID        int32
+	ExerciseOrder     int32
+	SetNumber         int32
+	Reps              int32
+	Weight            float64
+	RPE               *float64
+	RIR               *float64
+	Notes             *string
+	WorkoutExerciseID *int32
 }
 
 type TrainingBlock struct {
@@ -64,6 +66,15 @@ type TrainingWeek struct {
 	TrainingBlockID int32
 }
 
+type User struct {
+	ID           int32
+	Username     string
+	FirstName    string
+	LastName     string
+	PasswordHash string
+	CreatedAt    time.Time
+}
+
 type Workout struct {
 	ID             int32
 	Name           string
@@ -71,12 +82,12 @@ type Workout struct {
 	TrainingWeekID int32
 }
 
-type WorkoutSet struct {
+type WorkoutExercise struct {
 	ID            int32
 	WorkoutID     int32
 	ExerciseID    int32
 	ExerciseOrder int32
-	SetNumber     int32
+	Sets          int32
 	Reps          int32
 	Weight        *float64
 	RPE           *float64

@@ -13,22 +13,22 @@ func TestSessionLogsExecutedSets(t *testing.T) {
 	f := c.seedPlan()
 	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", domain.WorkoutCreate{Name: "B"}, http.StatusCreated, nil)
 
-	var plannedA, plannedB domain.WorkoutSet
-	c.call(http.MethodPost, "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, SetNumber: 1, Reps: 8}, http.StatusCreated, &plannedA)
-	c.call(http.MethodPost, "/workout/2/set", domain.WorkoutSetCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, SetNumber: 1, Reps: 8}, http.StatusCreated, &plannedB)
+	var plannedA, plannedB domain.WorkoutExercise
+	c.call(http.MethodPost, "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 3, Reps: 8}, http.StatusCreated, &plannedA)
+	c.call(http.MethodPost, "/workout/2/exercise", domain.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 3, Reps: 8}, http.StatusCreated, &plannedB)
 
 	var session domain.Session
 	c.call(http.MethodPost, "/workout/1/session", nil, http.StatusCreated, &session)
-	if session.WorkoutID != f.workout.ID || session.StartedAt.IsZero() || session.FinishedAt != nil {
+	if session.WorkoutID == nil || *session.WorkoutID != f.workout.ID || session.StartedAt.IsZero() || session.FinishedAt != nil {
 		t.Fatalf("session = %+v", session)
 	}
 	c.call(http.MethodPost, "/workout/999/session", nil, http.StatusNotFound, nil)
 
 	var logged domain.SessionSet
 	c.call(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
-		ExerciseID: f.exercise.ID, WorkoutSetID: &plannedA.ID, ExerciseOrder: 1, SetNumber: 1, Reps: 7, Weight: 100,
+		ExerciseID: f.exercise.ID, WorkoutExerciseID: &plannedA.ID, ExerciseOrder: 1, SetNumber: 1, Reps: 7, Weight: 100,
 	}, http.StatusCreated, &logged)
-	if logged.SessionID != session.ID || logged.WorkoutSetID == nil || *logged.WorkoutSetID != plannedA.ID || logged.Weight != 100 {
+	if logged.SessionID != session.ID || logged.WorkoutExerciseID == nil || *logged.WorkoutExerciseID != plannedA.ID || logged.Weight != 100 {
 		t.Fatalf("logged = %+v", logged)
 	}
 
@@ -37,13 +37,13 @@ func TestSessionLogsExecutedSets(t *testing.T) {
 	}, http.StatusCreated, nil)
 
 	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
-		ExerciseID: f.exercise.ID, WorkoutSetID: &plannedB.ID, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
-	}, http.StatusBadRequest, "workout_set_mismatch")
+		ExerciseID: f.exercise.ID, WorkoutExerciseID: &plannedB.ID, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
+	}, http.StatusBadRequest, "workout_exercise_mismatch")
 
 	missing := int32(999)
 	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
-		ExerciseID: f.exercise.ID, WorkoutSetID: &missing, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
-	}, http.StatusBadRequest, "workout_set_not_found")
+		ExerciseID: f.exercise.ID, WorkoutExerciseID: &missing, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
+	}, http.StatusBadRequest, "workout_exercise_not_found")
 	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
 		ExerciseID: f.exercise.ID, ExerciseOrder: 1, SetNumber: 1, Reps: 8, Weight: 100,
 	}, http.StatusConflict, "already_exists")

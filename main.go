@@ -24,11 +24,21 @@ import (
 
 // @host      localhost:8082
 
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+// @description                 Bearer <access_token>
+
 // @externalDocs.description  OpenAPI
 // @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatal("loading .env: ", err)
+	}
+
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if len(jwtSecret) < 32 {
+		log.Fatal("JWT_SECRET must be set with at least 32 bytes")
 	}
 
 	dsn := fmt.Sprintf(
@@ -47,7 +57,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":8082",
-		Handler:           handlers.New(domain.NewService(pool)).Routes(),
+		Handler:           handlers.New(domain.NewService(pool, []byte(jwtSecret))).Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,

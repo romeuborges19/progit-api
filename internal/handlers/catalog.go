@@ -8,6 +8,7 @@ import (
 
 // @Summary  Listar exercícios
 // @Tags     Catálogo
+// @Security BearerAuth
 // @Produce  json
 // @Success  200 {array} domain.Exercise
 // @Router   /exercise [get]
@@ -22,6 +23,7 @@ func (h *Handler) listExercises(w http.ResponseWriter, r *http.Request) {
 
 // @Summary  Criar exercício
 // @Tags     Catálogo
+// @Security BearerAuth
 // @Accept   json
 // @Produce  json
 // @Param    data body domain.ExerciseCreate true "input"
@@ -43,6 +45,7 @@ func (h *Handler) createExercise(w http.ResponseWriter, r *http.Request) {
 
 // @Summary  Listar músculos
 // @Tags     Catálogo
+// @Security BearerAuth
 // @Produce  json
 // @Success  200 {array} domain.Muscle
 // @Router   /muscle [get]
@@ -57,6 +60,7 @@ func (h *Handler) listMuscles(w http.ResponseWriter, r *http.Request) {
 
 // @Summary  Criar músculo
 // @Tags     Catálogo
+// @Security BearerAuth
 // @Accept   json
 // @Produce  json
 // @Param    data body domain.MuscleCreate true "input"

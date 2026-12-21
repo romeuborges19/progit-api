@@ -11,16 +11,25 @@ import (
 )
 
 type Service struct {
-	pool    *pgxpool.Pool
-	queries *db.Queries
+	pool      *pgxpool.Pool
+	queries   *db.Queries
+	jwtSecret []byte
 }
 
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, queries: db.New(pool)}
+func NewService(pool *pgxpool.Pool, jwtSecret []byte) *Service {
+	return &Service{pool: pool, queries: db.New(pool), jwtSecret: jwtSecret}
 }
 
 func (s *Service) inTx(ctx context.Context, fn func(q *db.Queries) error) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	return s.inTxWith(ctx, pgx.TxOptions{}, fn)
+}
+
+func (s *Service) inReadSnapshot(ctx context.Context, fn func(q *db.Queries) error) error {
+	return s.inTxWith(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, fn)
+}
+
+func (s *Service) inTxWith(ctx context.Context, opts pgx.TxOptions, fn func(q *db.Queries) error) error {
+	return pgx.BeginTxFunc(ctx, s.pool, opts, func(tx pgx.Tx) error {
 		return fn(s.queries.WithTx(tx))
 	})
 }

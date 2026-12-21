@@ -19,6 +19,7 @@ var statusByKind = map[domain.Kind]int{
 	domain.ErrNotFound:     http.StatusNotFound,
 	domain.ErrInvalidInput: http.StatusBadRequest,
 	domain.ErrConflict:     http.StatusConflict,
+	domain.ErrUnauthorized: http.StatusUnauthorized,
 }
 
 type errorBody struct {

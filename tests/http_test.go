@@ -44,7 +44,7 @@ func TestRejectsBadRequests(t *testing.T) {
 
 func TestCORSPreflight(t *testing.T) {
 	c := env.client(t)
-	resp := c.call(http.MethodOptions, "/workout/1/set", nil, http.StatusNoContent, nil)
+	resp := c.call(http.MethodOptions, "/workout/1/exercise", nil, http.StatusNoContent, nil)
 	if got := resp.header.Get("Access-Control-Allow-Origin"); got != "*" {
 		t.Errorf("Access-Control-Allow-Origin = %q", got)
 	}

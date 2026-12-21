@@ -11,19 +11,25 @@ import (
 )
 
 const createSession = `-- name: CreateSession :one
-INSERT INTO sessions (workout_id, started_at, notes)
-VALUES ($1, COALESCE($2::timestamptz, now()), $3)
-RETURNING id, workout_id, started_at, finished_at, notes
+INSERT INTO sessions (workout_id, user_id, started_at, notes)
+VALUES ($1, $2, COALESCE($3::timestamptz, now()), $4)
+RETURNING id, workout_id, started_at, finished_at, notes, user_id
 `
 
 type CreateSessionParams struct {
-	WorkoutID int32
+	WorkoutID *int32
+	UserID    int32
 	StartedAt *time.Time
 	Notes     *string
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
-	row := q.db.QueryRow(ctx, createSession, arg.WorkoutID, arg.StartedAt, arg.Notes)
+	row := q.db.QueryRow(ctx, createSession,
+		arg.WorkoutID,
+		arg.UserID,
+		arg.StartedAt,
+		arg.Notes,
+	)
 	var i Session
 	err := row.Scan(
 		&i.ID,
@@ -31,34 +37,35 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.Notes,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const createSessionSet = `-- name: CreateSessionSet :one
-INSERT INTO session_sets (session_id, exercise_id, workout_set_id, exercise_order, set_number, reps, weight, rpe, rir, notes)
+INSERT INTO session_sets (session_id, exercise_id, workout_exercise_id, exercise_order, set_number, reps, weight, rpe, rir, notes)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, session_id, exercise_id, workout_set_id, exercise_order, set_number, reps, weight, rpe, rir, notes
+RETURNING id, session_id, exercise_id, exercise_order, set_number, reps, weight, rpe, rir, notes, workout_exercise_id
 `
 
 type CreateSessionSetParams struct {
-	SessionID     int32
-	ExerciseID    int32
-	WorkoutSetID  *int32
-	ExerciseOrder int32
-	SetNumber     int32
-	Reps          int32
-	Weight        float64
-	RPE           *float64
-	RIR           *float64
-	Notes         *string
+	SessionID         int32
+	ExerciseID        int32
+	WorkoutExerciseID *int32
+	ExerciseOrder     int32
+	SetNumber         int32
+	Reps              int32
+	Weight            float64
+	RPE               *float64
+	RIR               *float64
+	Notes             *string
 }
 
 func (q *Queries) CreateSessionSet(ctx context.Context, arg CreateSessionSetParams) (SessionSet, error) {
 	row := q.db.QueryRow(ctx, createSessionSet,
 		arg.SessionID,
 		arg.ExerciseID,
-		arg.WorkoutSetID,
+		arg.WorkoutExerciseID,
 		arg.ExerciseOrder,
 		arg.SetNumber,
 		arg.Reps,
@@ -72,7 +79,6 @@ func (q *Queries) CreateSessionSet(ctx context.Context, arg CreateSessionSetPara
 		&i.ID,
 		&i.SessionID,
 		&i.ExerciseID,
-		&i.WorkoutSetID,
 		&i.ExerciseOrder,
 		&i.SetNumber,
 		&i.Reps,
@@ -80,6 +86,7 @@ func (q *Queries) CreateSessionSet(ctx context.Context, arg CreateSessionSetPara
 		&i.RPE,
 		&i.RIR,
 		&i.Notes,
+		&i.WorkoutExerciseID,
 	)
 	return i, err
 }
@@ -87,17 +94,18 @@ func (q *Queries) CreateSessionSet(ctx context.Context, arg CreateSessionSetPara
 const finishSession = `-- name: FinishSession :one
 UPDATE sessions
 SET finished_at = COALESCE($1::timestamptz, now())
-WHERE id = $2
-RETURNING id, workout_id, started_at, finished_at, notes
+WHERE id = $2 AND user_id = $3
+RETURNING id, workout_id, started_at, finished_at, notes, user_id
 `
 
 type FinishSessionParams struct {
 	FinishedAt *time.Time
 	ID         int32
+	UserID     int32
 }
 
 func (q *Queries) FinishSession(ctx context.Context, arg FinishSessionParams) (Session, error) {
-	row := q.db.QueryRow(ctx, finishSession, arg.FinishedAt, arg.ID)
+	row := q.db.QueryRow(ctx, finishSession, arg.FinishedAt, arg.ID, arg.UserID)
 	var i Session
 	err := row.Scan(
 		&i.ID,
@@ -105,16 +113,22 @@ func (q *Queries) FinishSession(ctx context.Context, arg FinishSessionParams) (S
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.Notes,
+		&i.UserID,
 	)
 	return i, err
 }
 
 const getSession = `-- name: GetSession :one
-SELECT id, workout_id, started_at, finished_at, notes FROM sessions WHERE id = $1
+SELECT id, workout_id, started_at, finished_at, notes, user_id FROM sessions WHERE id = $1 AND user_id = $2
 `
 
-func (q *Queries) GetSession(ctx context.Context, id int32) (Session, error) {
-	row := q.db.QueryRow(ctx, getSession, id)
+type GetSessionParams struct {
+	ID     int32
+	UserID int32
+}
+
+func (q *Queries) GetSession(ctx context.Context, arg GetSessionParams) (Session, error) {
+	row := q.db.QueryRow(ctx, getSession, arg.ID, arg.UserID)
 	var i Session
 	err := row.Scan(
 		&i.ID,
@@ -122,6 +136,7 @@ func (q *Queries) GetSession(ctx context.Context, id int32) (Session, error) {
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.Notes,
+		&i.UserID,
 	)
 	return i, err
 }

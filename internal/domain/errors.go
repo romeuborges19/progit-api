@@ -15,6 +15,7 @@ const (
 	ErrNotFound     Kind = "not found"
 	ErrInvalidInput Kind = "invalid input"
 	ErrConflict     Kind = "conflict"
+	ErrUnauthorized Kind = "unauthorized"
 )
 
 func (k Kind) Error() string {
@@ -41,7 +42,7 @@ func (e *Error) Unwrap() error {
 
 func (s *Service) translate(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound.New("not_found", "resource not found")
+		return s.notFound()
 	}
 
 	var pgErr *pgconn.PgError
@@ -60,4 +61,8 @@ func (s *Service) translate(err error) error {
 		return ErrConflict.New("already_exists", "%s", pgErr.Detail)
 	}
 	return err
+}
+
+func (s *Service) notFound() error {
+	return ErrNotFound.New("not_found", "resource not found")
 }

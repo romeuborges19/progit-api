@@ -22,6 +22,11 @@ import (
 	"github.com/pressly/goose/v3"
 )
 
+const (
+	testPassword  = "correct horse"
+	testJWTSecret = "test-secret-with-at-least-32-bytes!!"
+)
+
 type testEnv struct {
 	dsn    string
 	pool   *pgxpool.Pool
@@ -65,7 +70,7 @@ func (e *testEnv) setup() error {
 	if err := e.migrate(ctx); err != nil {
 		return err
 	}
-	e.server = httptest.NewServer(handlers.New(domain.NewService(pool)).Routes())
+	e.server = httptest.NewServer(handlers.New(domain.NewService(pool, []byte(testJWTSecret))).Routes())
 	return nil
 }
 
@@ -95,18 +100,38 @@ func (e *testEnv) migrate(ctx context.Context) error {
 func (e *testEnv) client(t *testing.T) apiClient {
 	t.Helper()
 	_, err := e.pool.Exec(context.Background(), `
-		TRUNCATE programs, training_blocks, training_weeks, workouts, workout_sets,
+		TRUNCATE users, programs, training_blocks, training_weeks, workouts, workout_exercises,
 		         sessions, session_sets, exercises, muscles, exercise_muscles
 		RESTART IDENTITY CASCADE`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return apiClient{t: t, baseURL: e.server.URL}
+	return e.signedUp(t, "alice")
+}
+
+func (e *testEnv) signedUp(t *testing.T, username string) apiClient {
+	t.Helper()
+	c := apiClient{t: t, baseURL: e.server.URL}
+	user := domain.UserCreate{Username: username, FirstName: "Test", LastName: "User", Password: testPassword}
+	c.call(http.MethodPost, "/auth/user", user, http.StatusCreated, nil)
+
+	var tokens domain.TokenPair
+	c.call(http.MethodPost, "/auth/login", domain.UserLogin{Username: username, Password: testPassword}, http.StatusOK, &tokens)
+	c.token = tokens.AccessToken
+	c.refreshToken = tokens.RefreshToken
+	return c
 }
 
 type apiClient struct {
-	t       *testing.T
-	baseURL string
+	t            *testing.T
+	baseURL      string
+	token        string
+	refreshToken string
+}
+
+func (c apiClient) withToken(token string) apiClient {
+	c.token = token
+	return c
 }
 
 type apiResponse struct {
@@ -119,6 +144,9 @@ func (c apiClient) call(method, path string, body any, wantStatus int, out any) 
 	req, err := http.NewRequest(method, c.baseURL+path, c.encode(body))
 	if err != nil {
 		c.t.Fatal(err)
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

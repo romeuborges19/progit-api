@@ -157,13 +157,17 @@ func (c apiClient) encode(body any) io.Reader {
 	}
 }
 
-func (c apiClient) errorMessage(resp apiResponse) string {
+type apiError struct {
+	Error string `json:"error"`
+	Code  string `json:"code"`
+}
+
+func (c apiClient) callError(method, path string, body any, wantStatus int, wantCode string) apiError {
 	c.t.Helper()
-	var body struct {
-		Error string `json:"error"`
+	var got apiError
+	c.call(method, path, body, wantStatus, &got)
+	if got.Code != wantCode {
+		c.t.Fatalf("%s %s: code %q, want %q; error: %s", method, path, got.Code, wantCode, got.Error)
 	}
-	if err := json.Unmarshal(resp.body, &body); err != nil {
-		c.t.Fatalf("decoding error body %s: %v", resp.body, err)
-	}
-	return body.Error
+	return got
 }

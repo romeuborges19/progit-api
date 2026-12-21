@@ -2,7 +2,6 @@ package domain
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"main/internal/db"
@@ -28,7 +27,7 @@ func (s *Service) inTx(ctx context.Context, fn func(q *db.Queries) error) error 
 
 func (s *Service) requireName(name string) error {
 	if strings.TrimSpace(name) == "" {
-		return fmt.Errorf("%w: name is required", ErrInvalidInput)
+		return ErrInvalidInput.New("name_required", "name is required")
 	}
 	return nil
 }

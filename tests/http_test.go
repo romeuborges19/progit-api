@@ -25,17 +25,18 @@ func TestRejectsBadRequests(t *testing.T) {
 		name, method, path string
 		body               any
 		want               int
+		code               string
 	}{
-		{"malformed JSON", http.MethodPost, "/program", "{bad", http.StatusBadRequest},
-		{"unknown field", http.MethodPost, "/program", `{"name":"P","id":9}`, http.StatusBadRequest},
-		{"blank name", http.MethodPost, "/program", `{"name":"  "}`, http.StatusBadRequest},
-		{"non-numeric id", http.MethodPost, "/program/abc/training-block", `{"name":"B"}`, http.StatusBadRequest},
-		{"zero id", http.MethodPost, "/program/0/training-block", `{"name":"B"}`, http.StatusBadRequest},
-		{"missing program", http.MethodPost, "/program/999/training-block", `{"name":"B"}`, http.StatusNotFound},
+		{"malformed JSON", http.MethodPost, "/program", "{bad", http.StatusBadRequest, "invalid_json"},
+		{"unknown field", http.MethodPost, "/program", `{"name":"P","id":9}`, http.StatusBadRequest, "invalid_json"},
+		{"blank name", http.MethodPost, "/program", `{"name":"  "}`, http.StatusBadRequest, "name_required"},
+		{"non-numeric id", http.MethodPost, "/program/abc/training-block", `{"name":"B"}`, http.StatusBadRequest, "invalid_path_id"},
+		{"zero id", http.MethodPost, "/program/0/training-block", `{"name":"B"}`, http.StatusBadRequest, "invalid_path_id"},
+		{"missing program", http.MethodPost, "/program/999/training-block", `{"name":"B"}`, http.StatusNotFound, "not_found"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c.call(tc.method, tc.path, tc.body, tc.want, nil)
+			c.callError(tc.method, tc.path, tc.body, tc.want, tc.code)
 		})
 	}
 	c.call(http.MethodGet, "/program", nil, http.StatusOK, nil)

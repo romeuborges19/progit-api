@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -16,8 +15,15 @@ import (
 
 const maxBodyBytes = 1 << 20
 
+var statusByKind = map[domain.Kind]int{
+	domain.ErrNotFound:     http.StatusNotFound,
+	domain.ErrInvalidInput: http.StatusBadRequest,
+	domain.ErrConflict:     http.StatusConflict,
+}
+
 type errorBody struct {
 	Error string `json:"error"`
+	Code  string `json:"code"`
 }
 
 func (h *Handler) writeJSON(w http.ResponseWriter, status int, body any) {
@@ -33,24 +39,22 @@ func (h *Handler) writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 func (h *Handler) writeError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, domain.ErrNotFound):
-		h.writeJSON(w, http.StatusNotFound, errorBody{err.Error()})
-	case errors.Is(err, domain.ErrInvalidInput):
-		h.writeJSON(w, http.StatusBadRequest, errorBody{err.Error()})
-	case errors.Is(err, domain.ErrConflict):
-		h.writeJSON(w, http.StatusConflict, errorBody{err.Error()})
-	default:
-		log.Println(err)
-		h.writeJSON(w, http.StatusInternalServerError, errorBody{"internal error"})
+	var domainErr *domain.Error
+	if errors.As(err, &domainErr) {
+		if status, ok := statusByKind[domainErr.Kind]; ok {
+			h.writeJSON(w, status, errorBody{Error: domainErr.Message, Code: domainErr.Code})
+			return
+		}
 	}
+	log.Println(err)
+	h.writeJSON(w, http.StatusInternalServerError, errorBody{Error: "internal error", Code: "internal"})
 }
 
 func (h *Handler) decode(w http.ResponseWriter, r *http.Request, target any) error {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("%w: invalid JSON body: %v", domain.ErrInvalidInput, err)
+		return domain.ErrInvalidInput.New("invalid_json", "invalid JSON body: %v", err)
 	}
 	return nil
 }
@@ -61,7 +65,7 @@ func (h *Handler) pathIDs(r *http.Request, names ...string) ([]int32, error) {
 	for _, name := range names {
 		id, err := strconv.ParseInt(vars[name], 10, 32)
 		if err != nil || id <= 0 {
-			return nil, fmt.Errorf("%w: invalid %s", domain.ErrInvalidInput, name)
+			return nil, domain.ErrInvalidInput.New("invalid_path_id", "invalid %s", name)
 		}
 		ids = append(ids, int32(id))
 	}

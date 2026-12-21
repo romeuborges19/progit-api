@@ -60,17 +60,18 @@ func TestWorkoutSets(t *testing.T) {
 		path string
 		body domain.WorkoutSetCreate
 		want int
+		code string
 	}{
-		{"duplicate set", "/workout/1/set", valid, http.StatusConflict},
-		{"zero reps", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 1, ExerciseOrder: 1, SetNumber: 2}, http.StatusBadRequest},
-		{"rpe above 10", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 1, ExerciseOrder: 1, SetNumber: 2, Reps: 5, RPE: &badRPE}, http.StatusBadRequest},
-		{"weight overflow", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 1, ExerciseOrder: 1, SetNumber: 2, Reps: 5, Weight: &tooHeavy}, http.StatusBadRequest},
-		{"unknown exercise", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 999, ExerciseOrder: 1, SetNumber: 2, Reps: 5}, http.StatusBadRequest},
-		{"unknown workout", "/workout/999/set", valid, http.StatusNotFound},
+		{"duplicate set", "/workout/1/set", valid, http.StatusConflict, "already_exists"},
+		{"zero reps", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 1, ExerciseOrder: 1, SetNumber: 2}, http.StatusBadRequest, "check_violation"},
+		{"rpe above 10", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 1, ExerciseOrder: 1, SetNumber: 2, Reps: 5, RPE: &badRPE}, http.StatusBadRequest, "check_violation"},
+		{"weight overflow", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 1, ExerciseOrder: 1, SetNumber: 2, Reps: 5, Weight: &tooHeavy}, http.StatusBadRequest, "value_out_of_range"},
+		{"unknown exercise", "/workout/1/set", domain.WorkoutSetCreate{ExerciseID: 999, ExerciseOrder: 1, SetNumber: 2, Reps: 5}, http.StatusBadRequest, "invalid_reference"},
+		{"unknown workout", "/workout/999/set", valid, http.StatusNotFound, "not_found"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c.call(http.MethodPost, tc.path, tc.body, tc.want, nil)
+			c.callError(http.MethodPost, tc.path, tc.body, tc.want, tc.code)
 		})
 	}
 }

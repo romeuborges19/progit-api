@@ -2,7 +2,6 @@ package domain
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"main/internal/db"
@@ -72,7 +71,7 @@ func (s *Service) CreateExercise(ctx context.Context, in ExerciseCreate) (Exerci
 			return err
 		}
 		if len(muscles) != len(ids) {
-			return fmt.Errorf("%w: muscles %v not found", ErrInvalidInput, s.missingMuscles(ids, muscles))
+			return ErrInvalidInput.New("muscle_not_found", "muscles %v not found", s.missingMuscles(ids, muscles))
 		}
 
 		exercise, err := q.CreateExercise(ctx, in.Name)

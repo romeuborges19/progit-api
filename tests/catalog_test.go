@@ -30,9 +30,9 @@ func TestCreateExerciseWithUnknownMuscleRollsBack(t *testing.T) {
 	c := env.client(t)
 	c.call(http.MethodPost, "/muscle", domain.MuscleCreate{Name: "Peito"}, http.StatusCreated, nil)
 
-	resp := c.call(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "Fantasma", MuscleIDs: []int32{1, 999}}, http.StatusBadRequest, nil)
-	if msg := c.errorMessage(resp); !strings.Contains(msg, "999") {
-		t.Errorf("error = %q, want it to name muscle 999", msg)
+	got := c.callError(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "Fantasma", MuscleIDs: []int32{1, 999}}, http.StatusBadRequest, "muscle_not_found")
+	if !strings.Contains(got.Error, "999") {
+		t.Errorf("error = %q, want it to name muscle 999", got.Error)
 	}
 
 	var exercises []domain.Exercise

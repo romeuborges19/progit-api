@@ -9,15 +9,39 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-var (
-	ErrNotFound     = errors.New("not found")
-	ErrInvalidInput = errors.New("invalid input")
-	ErrConflict     = errors.New("conflict")
+type Kind string
+
+const (
+	ErrNotFound     Kind = "not found"
+	ErrInvalidInput Kind = "invalid input"
+	ErrConflict     Kind = "conflict"
 )
+
+func (k Kind) Error() string {
+	return string(k)
+}
+
+func (k Kind) New(code, format string, args ...any) *Error {
+	return &Error{Kind: k, Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
+type Error struct {
+	Kind    Kind
+	Code    string
+	Message string
+}
+
+func (e *Error) Error() string {
+	return fmt.Sprintf("%s: %s", e.Kind, e.Message)
+}
+
+func (e *Error) Unwrap() error {
+	return e.Kind
+}
 
 func (s *Service) translate(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
+		return ErrNotFound.New("not_found", "resource not found")
 	}
 
 	var pgErr *pgconn.PgError
@@ -27,13 +51,13 @@ func (s *Service) translate(err error) error {
 
 	switch pgErr.Code {
 	case pgerrcode.ForeignKeyViolation:
-		return fmt.Errorf("%w: %s", ErrInvalidInput, pgErr.Detail)
+		return ErrInvalidInput.New("invalid_reference", "%s", pgErr.Detail)
 	case pgerrcode.CheckViolation:
-		return fmt.Errorf("%w: violates %s", ErrInvalidInput, pgErr.ConstraintName)
+		return ErrInvalidInput.New("check_violation", "violates %s", pgErr.ConstraintName)
 	case pgerrcode.NumericValueOutOfRange:
-		return fmt.Errorf("%w: %s", ErrInvalidInput, pgErr.Message)
+		return ErrInvalidInput.New("value_out_of_range", "%s", pgErr.Message)
 	case pgerrcode.UniqueViolation:
-		return fmt.Errorf("%w: %s", ErrConflict, pgErr.Detail)
+		return ErrConflict.New("already_exists", "%s", pgErr.Detail)
 	}
 	return err
 }

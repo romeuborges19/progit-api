@@ -2,7 +2,6 @@ package tests
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 	"time"
 
@@ -37,20 +36,17 @@ func TestSessionLogsExecutedSets(t *testing.T) {
 		ExerciseID: f.exercise.ID, ExerciseOrder: 2, SetNumber: 1, Reps: 12, Weight: 20,
 	}, http.StatusCreated, nil)
 
-	resp := c.call(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
+	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
 		ExerciseID: f.exercise.ID, WorkoutSetID: &plannedB.ID, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
-	}, http.StatusBadRequest, nil)
-	if msg := c.errorMessage(resp); !strings.Contains(msg, "does not belong") {
-		t.Errorf("error = %q", msg)
-	}
+	}, http.StatusBadRequest, "workout_set_mismatch")
 
 	missing := int32(999)
-	c.call(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
+	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
 		ExerciseID: f.exercise.ID, WorkoutSetID: &missing, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
-	}, http.StatusBadRequest, nil)
-	c.call(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
+	}, http.StatusBadRequest, "workout_set_not_found")
+	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
 		ExerciseID: f.exercise.ID, ExerciseOrder: 1, SetNumber: 1, Reps: 8, Weight: 100,
-	}, http.StatusConflict, nil)
+	}, http.StatusConflict, "already_exists")
 	c.call(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
 		ExerciseID: f.exercise.ID, ExerciseOrder: 1, SetNumber: 3, Reps: 8, Weight: -1,
 	}, http.StatusBadRequest, nil)

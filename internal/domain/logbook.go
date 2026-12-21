@@ -3,7 +3,6 @@ package domain
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"main/internal/db"
@@ -110,13 +109,13 @@ func (s *Service) LogSessionSet(ctx context.Context, sessionID int32, in Session
 func (s *Service) checkPlannedSet(ctx context.Context, workoutSetID, workoutID int32) error {
 	planned, err := s.queries.GetWorkoutSet(ctx, workoutSetID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("%w: workout set %d not found", ErrInvalidInput, workoutSetID)
+		return ErrInvalidInput.New("workout_set_not_found", "workout set %d not found", workoutSetID)
 	}
 	if err != nil {
 		return s.translate(err)
 	}
 	if planned.WorkoutID != workoutID {
-		return fmt.Errorf("%w: workout set %d does not belong to workout %d", ErrInvalidInput, workoutSetID, workoutID)
+		return ErrInvalidInput.New("workout_set_mismatch", "workout set %d does not belong to workout %d", workoutSetID, workoutID)
 	}
 	return nil
 }

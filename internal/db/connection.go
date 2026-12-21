@@ -1,8 +1,9 @@
 package db
 
 import (
+	"errors"
 	"fmt"
-	"log"
+	"io/fs"
 	"os"
 
 	"github.com/joho/godotenv"
@@ -10,10 +11,9 @@ import (
 	"gorm.io/gorm"
 )
 
-func GetConn() *gorm.DB {
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal("Error loading .env file:", err)
+func GetConn() (*gorm.DB, error) {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("loading .env: %w", err)
 	}
 
 	dsn := fmt.Sprintf(
@@ -25,10 +25,5 @@ func GetConn() *gorm.DB {
 		os.Getenv("DB_PORT"),
 	)
 
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
-	if err != nil {
-		panic(err)
-	}
-
-	return conn
+	return gorm.Open(postgres.Open(dsn), &gorm.Config{})
 }

@@ -1,143 +1,164 @@
 package internal
 
 import (
-	"log"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
 	"main/internal/domain"
 
 	"gorm.io/gorm"
+)
+
+var (
+	ErrNotFound     = errors.New("not found")
+	ErrInvalidInput = errors.New("invalid input")
 )
 
 type Service struct {
 	DB *gorm.DB
 }
 
-func NewService(db *gorm.DB) *Service {
-	return &Service{DB: db}
+func NewService(db *gorm.DB) Service {
+	return Service{DB: db}
 }
 
-func (s Service) GetProgramById(id string) domain.Program {
+func (s Service) GetProgramById(ctx context.Context, id uint) (domain.Program, error) {
 	var p Program
-	s.DB.Raw("SELECT id, name FROM programs WHERE id = ?", id).Scan(&p)
-	return domain.Program(p)
+	if err := s.scanOne(ctx, &p, "SELECT id, name FROM programs WHERE id = ?", id); err != nil {
+		return domain.Program{}, err
+	}
+	return domain.Program(p), nil
 }
 
-func (s Service) FindTrainingBlockWithProgram(id string, programId string) domain.TrainingBlock {
-	program := s.GetProgramById(programId)
-	if program == (domain.Program{}) {
-		return domain.TrainingBlock{}
+func (s Service) FindTrainingBlockWithProgram(ctx context.Context, id uint, programId uint) (domain.TrainingBlock, error) {
+	program, err := s.GetProgramById(ctx, programId)
+	if err != nil {
+		return domain.TrainingBlock{}, err
 	}
 
 	var t TrainingBlock
-	result := s.DB.Raw(
-		"SELECT id, name, program_id FROM training_blocks WHERE id = ? AND program_id = ?;",
+	err = s.scanOne(ctx, &t,
+		"SELECT id, name, program_id FROM training_blocks WHERE id = ? AND program_id = ?",
 		id,
 		program.ID,
-	).Scan(&t)
-	if result.RowsAffected == 0 {
-		return domain.TrainingBlock{}
+	)
+	if err != nil {
+		return domain.TrainingBlock{}, err
 	}
 
 	return domain.TrainingBlock{
 		ID:      t.ID,
 		Name:    t.Name,
 		Program: program,
-	}
+	}, nil
 }
 
-func (s Service) FindTrainingWeekWithProgram(id string, blockId string, programId string) domain.TrainingWeek {
-	block := s.FindTrainingBlockWithProgram(blockId, programId)
-	if block == (domain.TrainingBlock{}) {
-		return domain.TrainingWeek{}
+func (s Service) FindTrainingWeekWithProgram(ctx context.Context, id uint, blockId uint, programId uint) (domain.TrainingWeek, error) {
+	block, err := s.FindTrainingBlockWithProgram(ctx, blockId, programId)
+	if err != nil {
+		return domain.TrainingWeek{}, err
 	}
 
 	var t TrainingWeek
-	result := s.DB.Raw(
-		"SELECT id, name, program_id FROM training_weeks WHERE id = ? AND training_block_id = ?;",
+	err = s.scanOne(ctx, &t,
+		"SELECT id, name, training_block_id FROM training_weeks WHERE id = ? AND training_block_id = ?",
 		id,
 		block.ID,
-	).Scan(&t)
-	if result.RowsAffected == 0 {
-		return domain.TrainingWeek{}
+	)
+	if err != nil {
+		return domain.TrainingWeek{}, err
 	}
 
 	return domain.TrainingWeek{
 		ID:            t.ID,
 		Name:          t.Name,
 		TrainingBlock: block,
-	}
+	}, nil
 }
 
-func (s Service) ListPrograms() []domain.Program {
+func (s Service) ListPrograms(ctx context.Context) (domain.ProgramList, error) {
 	var programs []Program
-	err := s.DB.Raw("SELECT id, name FROM programs").Scan(&programs).Error
+	err := s.DB.WithContext(ctx).Raw("SELECT id, name FROM programs ORDER BY id").Scan(&programs).Error
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
-	var programsDTO []domain.Program
+	programsDTO := make(domain.ProgramList, 0, len(programs))
 	for _, p := range programs {
 		programsDTO = append(programsDTO, domain.Program(p))
-
 	}
 
-	return programsDTO
+	return programsDTO, nil
 }
 
-func (s Service) CreateProgram(program domain.ProgramCreate) domain.Program {
+func (s Service) CreateProgram(ctx context.Context, program domain.ProgramCreate) (domain.Program, error) {
+	if err := s.requireName(program.Name); err != nil {
+		return domain.Program{}, err
+	}
+
 	p := Program{Name: program.Name}
-	err := s.DB.Create(&p).Error
-	if err != nil {
-		log.Fatal(err)
+	if err := s.DB.WithContext(ctx).Create(&p).Error; err != nil {
+		return domain.Program{}, err
 	}
 
-	return domain.Program(p)
+	return domain.Program(p), nil
 }
 
-func (s Service) CreateTrainingBlock(training_block domain.TrainingBlockCreate, program domain.Program) domain.TrainingBlock {
+func (s Service) CreateTrainingBlock(ctx context.Context, trainingBlock domain.TrainingBlockCreate, program domain.Program) (domain.TrainingBlock, error) {
+	if err := s.requireName(trainingBlock.Name); err != nil {
+		return domain.TrainingBlock{}, err
+	}
+
 	t := TrainingBlock{
-		Name:      training_block.Name,
+		Name:      trainingBlock.Name,
 		ProgramID: program.ID,
 	}
-
-	err := s.DB.Create(&t).Error
-	if err != nil {
-		log.Fatal(err)
+	if err := s.DB.WithContext(ctx).Create(&t).Error; err != nil {
+		return domain.TrainingBlock{}, err
 	}
 
 	return domain.TrainingBlock{
 		ID:      t.ID,
 		Name:    t.Name,
 		Program: program,
-	}
+	}, nil
 }
 
-func (s Service) CreateTrainingWeek(training_week domain.TrainingWeekCreate, training_block domain.TrainingBlock) domain.TrainingWeek {
-	w := TrainingWeek{
-		Name:            training_week.Name,
-		TrainingBlockID: training_block.ID,
+func (s Service) CreateTrainingWeek(ctx context.Context, trainingWeek domain.TrainingWeekCreate, trainingBlock domain.TrainingBlock) (domain.TrainingWeek, error) {
+	if err := s.requireName(trainingWeek.Name); err != nil {
+		return domain.TrainingWeek{}, err
 	}
 
-	err := s.DB.Create(&w).Error
-	if err != nil {
-		log.Fatal(err)
+	w := TrainingWeek{
+		Name:            trainingWeek.Name,
+		TrainingBlockID: trainingBlock.ID,
+	}
+	if err := s.DB.WithContext(ctx).Create(&w).Error; err != nil {
+		return domain.TrainingWeek{}, err
 	}
 
 	return domain.TrainingWeek{
 		ID:            w.ID,
 		Name:          w.Name,
-		TrainingBlock: training_block,
-	}
+		TrainingBlock: trainingBlock,
+	}, nil
 }
 
-func (s Service) CreateWorkout(workout domain.WorkoutCreate, week domain.TrainingWeek) domain.Workout {
-	w := Workout{
-		Name:           workout.Name,
-		TrainingWeekID: week.ID,
+func (s Service) CreateWorkout(ctx context.Context, workout domain.WorkoutCreate, week domain.TrainingWeek) (domain.Workout, error) {
+	if err := s.requireName(workout.Name); err != nil {
+		return domain.Workout{}, err
 	}
 
-	err := s.DB.Create(&w).Error
-	if err != nil {
-		log.Fatal(err)
+	w := Workout{
+		Name:           workout.Name,
+		Focus:          workout.Focus,
+		TrainingWeekID: week.ID,
+	}
+	if err := s.DB.WithContext(ctx).Create(&w).Error; err != nil {
+		return domain.Workout{}, err
 	}
 
 	return domain.Workout{
@@ -145,28 +166,30 @@ func (s Service) CreateWorkout(workout domain.WorkoutCreate, week domain.Trainin
 		Name:         w.Name,
 		Focus:        w.Focus,
 		TrainingWeek: week,
-	}
+	}, nil
 }
 
-func (s Service) CreateMuscle(muscle domain.MuscleCreate) (domain.Muscle, error) {
-	m := Muscle{Name: muscle.Name}
+func (s Service) CreateMuscle(ctx context.Context, muscle domain.MuscleCreate) (domain.Muscle, error) {
+	if err := s.requireName(muscle.Name); err != nil {
+		return domain.Muscle{}, err
+	}
 
-	err := s.DB.Create(&m).Error
-	if err != nil {
+	m := Muscle{Name: muscle.Name}
+	if err := s.DB.WithContext(ctx).Create(&m).Error; err != nil {
 		return domain.Muscle{}, err
 	}
 
 	return domain.Muscle(m), nil
 }
 
-func (s Service) ListExercises() ([]domain.ExerciseOutput, error) {
+func (s Service) ListExercises(ctx context.Context) (domain.ExerciseList, error) {
 	var exercises []Exercise
-	err := s.DB.Raw("SELECT id, name FROM exercises").Scan(&exercises).Error
+	err := s.DB.WithContext(ctx).Raw("SELECT id, name FROM exercises ORDER BY id").Scan(&exercises).Error
 	if err != nil {
-		return []domain.ExerciseOutput{}, err
+		return nil, err
 	}
 
-	var exercisesDto []domain.ExerciseOutput
+	exercisesDto := make(domain.ExerciseList, 0, len(exercises))
 	for _, e := range exercises {
 		exercisesDto = append(exercisesDto, domain.ExerciseOutput(e))
 	}
@@ -174,14 +197,14 @@ func (s Service) ListExercises() ([]domain.ExerciseOutput, error) {
 	return exercisesDto, nil
 }
 
-func (s Service) ListMuscles() ([]domain.Muscle, error) {
+func (s Service) ListMuscles(ctx context.Context) (domain.MuscleList, error) {
 	var muscles []Muscle
-	err := s.DB.Raw("SELECT id, name FROM muscles").Scan(&muscles).Error
+	err := s.DB.WithContext(ctx).Raw("SELECT id, name FROM muscles ORDER BY id").Scan(&muscles).Error
 	if err != nil {
-		return []domain.Muscle{}, err
+		return nil, err
 	}
 
-	var musclesDTOs []domain.Muscle
+	musclesDTOs := make(domain.MuscleList, 0, len(muscles))
 	for _, m := range muscles {
 		musclesDTOs = append(musclesDTOs, domain.Muscle(m))
 	}
@@ -189,83 +212,135 @@ func (s Service) ListMuscles() ([]domain.Muscle, error) {
 	return musclesDTOs, nil
 }
 
-func (s Service) CreateExerciseMuscle(exercise Exercise, muscleIds []uint) ([]domain.Muscle, error) {
-	var muscles []domain.Muscle
-	for _, id := range muscleIds {
-		var m Muscle
-		err := s.DB.Raw("SELECT id, name FROM muscles WHERE id = ?", id).Scan(&m).Error
-		if err != nil {
-			return []domain.Muscle{}, err
+func (s Service) CreateExercise(ctx context.Context, exercise domain.ExerciseCreate) (domain.Exercise, error) {
+	if err := s.requireName(exercise.Name); err != nil {
+		return domain.Exercise{}, err
+	}
+
+	var created domain.Exercise
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		e := Exercise{Name: exercise.Name}
+		if err := tx.Create(&e).Error; err != nil {
+			return err
 		}
 
-		relation := ExerciseMuscle{Exercise: exercise, Muscle: m}
-		err = s.DB.Create(&relation).Error
+		muscles, err := Service{DB: tx}.linkMuscles(e.ID, exercise.TargetedMuscles)
 		if err != nil {
-			return []domain.Muscle{}, err
+			return err
 		}
 
+		created = domain.Exercise{
+			ID:              e.ID,
+			Name:            e.Name,
+			TargetedMuscles: muscles,
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Exercise{}, err
+	}
+
+	return created, nil
+}
+
+func (s Service) GetWorkoutById(ctx context.Context, id uint) (domain.Workout, error) {
+	var w Workout
+	err := s.scanOne(ctx, &w, "SELECT id, name, focus, training_week_id FROM workouts WHERE id = ?", id)
+	if err != nil {
+		return domain.Workout{}, err
+	}
+
+	return domain.Workout{
+		ID:    w.ID,
+		Name:  w.Name,
+		Focus: w.Focus,
+	}, nil
+}
+
+func (s Service) AddExerciseToWorkout(ctx context.Context, we domain.WorkoutExerciseCreate, workoutId uint) (domain.WorkoutExercise, error) {
+	workout, err := s.GetWorkoutById(ctx, workoutId)
+	if err != nil {
+		return domain.WorkoutExercise{}, err
+	}
+
+	var e Exercise
+	err = s.scanOne(ctx, &e, "SELECT id, name FROM exercises WHERE id = ?", we.ExerciseID)
+	if errors.Is(err, ErrNotFound) {
+		return domain.WorkoutExercise{}, fmt.Errorf("%w: exercise %d not found", ErrInvalidInput, we.ExerciseID)
+	}
+	if err != nil {
+		return domain.WorkoutExercise{}, err
+	}
+
+	workoutExercise := WorkoutExercise{
+		WorkoutID:  workout.ID,
+		ExerciseID: e.ID,
+		RIR:        we.RIR,
+		RPE:        we.RPE,
+		Weight:     we.Weight,
+	}
+	if err := s.DB.WithContext(ctx).Create(&workoutExercise).Error; err != nil {
+		return domain.WorkoutExercise{}, err
+	}
+
+	return domain.WorkoutExercise{
+		ID:        workoutExercise.ID,
+		WorkoutID: workout.ID,
+		Exercise:  domain.ExerciseOutput(e),
+		RIR:       workoutExercise.RIR,
+		RPE:       workoutExercise.RPE,
+		Weight:    workoutExercise.Weight,
+	}, nil
+}
+
+func (s Service) linkMuscles(exerciseID uint, muscleIDs []uint) (domain.MuscleList, error) {
+	ids := slices.Compact(slices.Sorted(slices.Values(muscleIDs)))
+	muscles := make(domain.MuscleList, 0, len(ids))
+	if len(ids) == 0 {
+		return muscles, nil
+	}
+
+	var found []Muscle
+	err := s.DB.Raw("SELECT id, name FROM muscles WHERE id IN ? ORDER BY id", ids).Scan(&found).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(found) != len(ids) {
+		return nil, fmt.Errorf("%w: muscles %v not found", ErrInvalidInput, s.missingMuscles(ids, found))
+	}
+
+	relations := make([]ExerciseMuscle, 0, len(found))
+	for _, m := range found {
+		relations = append(relations, ExerciseMuscle{ExerciseID: exerciseID, MuscleID: m.ID})
 		muscles = append(muscles, domain.Muscle(m))
+	}
+	if err := s.DB.Create(&relations).Error; err != nil {
+		return nil, err
 	}
 
 	return muscles, nil
 }
 
-func (s Service) CreateExercise(exercise domain.ExerciseCreate) (domain.Exercise, error) {
-	e := Exercise{Name: exercise.Name}
-
-	err := s.DB.Create(&e).Error
-	if err != nil {
-		return domain.Exercise{}, err
-	}
-
-	muscles, err := s.CreateExerciseMuscle(e, exercise.TargetedMuscles)
-	if err != nil {
-		return domain.Exercise{}, err
-	}
-
-	return domain.Exercise{
-		ID:              e.ID,
-		Name:            e.Name,
-		TargetedMuscles: muscles,
-	}, nil
+func (s Service) missingMuscles(ids []uint, found []Muscle) []uint {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uint) bool {
+		return slices.ContainsFunc(found, func(m Muscle) bool { return m.ID == id })
+	})
 }
 
-func (s Service) GetWorkoutById(id string) (domain.Workout, error) {
-	var workout Workout
-	err := s.DB.Raw(
-		"SELECT id, name, focus, training_week_id FROM workouts WHERE id = ?",
-		id,
-	).Scan(&workout).Error
-	if err != nil {
-		return domain.Workout{}, err
+func (s Service) scanOne(ctx context.Context, dest any, query string, args ...any) error {
+	result := s.DB.WithContext(ctx).Raw(query, args...).Scan(dest)
+	if result.Error != nil {
+		return result.Error
 	}
-
-	return domain.Workout(workout), err
+	if result.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
-func (s Service) AddExerciseToWorkout(we domain.WorkoutExerciseCreate, workoutId string) (domain.WorkoutExercise, error) {
-	workout, err := s.GetWorkoutById(workoutId)
-	if err != nil {
-		return nil, err
+func (s Service) requireName(name string) error {
+	if strings.TrimSpace(name) == "" {
+		return fmt.Errorf("%w: name is required", ErrInvalidInput)
 	}
-
-	workoutExercise := WorkoutExercise{
-		WorkoutID:  workout.ID,
-		ExerciseID: we.ExerciseID,
-		RIR:        &we.RIR,
-		RPE:        &we.RPE,
-		Weight:     &we.Weight,
-	}
-	err = s.DB.Create(&workoutExercise).Error
-	if err != nil {
-		return nil, err
-	}
-
-	return domain.WorkoutExercise{
-		ID:       workoutExercise.ID,
-		Exercise: domain.ExerciseOutput(workoutExercise.Exercise),
-		RIR:      *workoutExercise.RIR,
-		RPE:      *workoutExercise.RPE,
-		Weight:   *workoutExercise.Weight,
-	}, nil
+	return nil
 }

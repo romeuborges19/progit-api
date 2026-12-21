@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	_ "main/docs"
 	"main/internal/db"
 	"main/server"
@@ -17,7 +18,10 @@ import (
 // @externalDocs.description  OpenAPI
 // @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
-	conn := db.GetConn()
+	conn, err := db.GetConn()
+	if err != nil {
+		log.Fatal(err)
+	}
 	s := server.NewServer(":8082", conn)
-	s.Setup()
+	log.Fatal(s.Setup())
 }

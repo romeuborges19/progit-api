@@ -13,16 +13,19 @@ import (
 // @Produce      json
 // @Param        data body domain.MuscleCreate true "input"
 // @Router       /muscle [post]
-func (h Handler) CreateMuscle(w http.ResponseWriter, r *http.Request) {
+func (h Handler) createMuscle(w http.ResponseWriter, r *http.Request) {
 	var muscle domain.MuscleCreate
-	internal.ReadBody(r, &muscle)
-	m, err := h.service.CreateMuscle(muscle)
-	if err != nil {
-		internal.InternalErrorResponse(w)
+	if err := internal.ReadBody(r, &muscle); err != nil {
+		h.respondError(w, err)
 		return
 	}
 
-	internal.JsonResponse(w, m)
+	m, err := h.service.CreateMuscle(r.Context(), muscle)
+	if err != nil {
+		h.respondError(w, err)
+		return
+	}
+	internal.JsonResponse(w, http.StatusCreated, m)
 }
 
 // ListAccounts  godoc
@@ -31,11 +34,11 @@ func (h Handler) CreateMuscle(w http.ResponseWriter, r *http.Request) {
 // @Accept       json
 // @Produce      json
 // @Router       /muscle [get]
-func (h Handler) ListMuscles(w http.ResponseWriter, r *http.Request) {
-	muscles, err := h.service.ListMuscles()
+func (h Handler) listMuscles(w http.ResponseWriter, r *http.Request) {
+	muscles, err := h.service.ListMuscles(r.Context())
 	if err != nil {
-		internal.InternalErrorResponse(w)
+		h.respondError(w, err)
 		return
 	}
-	internal.JsonResponse(w, muscles)
+	internal.JsonResponse(w, http.StatusOK, muscles)
 }

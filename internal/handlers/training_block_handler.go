@@ -4,8 +4,6 @@ import (
 	"main/internal"
 	"main/internal/domain"
 	"net/http"
-
-	"github.com/gorilla/mux"
 )
 
 // ListAccounts  godoc
@@ -16,17 +14,29 @@ import (
 // @Param        id path int true "program ID"
 // @Param        data body domain.TrainingBlockCreate true "input"
 // @Router       /program/{id}/training-block [post]
-func (h Handler) CreateTrainingBlock(w http.ResponseWriter, r *http.Request) {
-	params := mux.Vars(r)
-	p := h.service.GetProgramById(params["id"])
-	if p == (domain.Program{}) {
-		internal.NotFoundResponse(w)
+func (h Handler) createTrainingBlock(w http.ResponseWriter, r *http.Request) {
+	programID, err := h.pathID(r, "id")
+	if err != nil {
+		h.respondError(w, err)
+		return
+	}
+
+	p, err := h.service.GetProgramById(r.Context(), programID)
+	if err != nil {
+		h.respondError(w, err)
 		return
 	}
 
 	var t domain.TrainingBlockCreate
-	internal.ReadBody(r, &t)
+	if err := internal.ReadBody(r, &t); err != nil {
+		h.respondError(w, err)
+		return
+	}
 
-	training_block := h.service.CreateTrainingBlock(t, p)
-	internal.JsonResponse(w, training_block)
+	trainingBlock, err := h.service.CreateTrainingBlock(r.Context(), t, p)
+	if err != nil {
+		h.respondError(w, err)
+		return
+	}
+	internal.JsonResponse(w, http.StatusCreated, trainingBlock)
 }

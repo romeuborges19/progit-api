@@ -12,13 +12,13 @@ import (
 // @Accept       json
 // @Produce      json
 // @Router       /exercise [get]
-func (h Handler) ListExercises(w http.ResponseWriter, r *http.Request) {
-	exercises, err := h.service.ListExercises()
+func (h Handler) listExercises(w http.ResponseWriter, r *http.Request) {
+	exercises, err := h.service.ListExercises(r.Context())
 	if err != nil {
-		internal.InternalErrorResponse(w)
+		h.respondError(w, err)
 		return
 	}
-	internal.JsonResponse(w, exercises)
+	internal.JsonResponse(w, http.StatusOK, exercises)
 }
 
 // ListAccounts  godoc
@@ -28,14 +28,17 @@ func (h Handler) ListExercises(w http.ResponseWriter, r *http.Request) {
 // @Produce      json
 // @Param        data body domain.ExerciseCreate true "input"
 // @Router       /exercise [post]
-func (h Handler) CreateExercise(w http.ResponseWriter, r *http.Request) {
+func (h Handler) createExercise(w http.ResponseWriter, r *http.Request) {
 	var e domain.ExerciseCreate
-	internal.ReadBody(r, &e)
-
-	exercise, err := h.service.CreateExercise(e)
-	if err != nil {
-		internal.InternalErrorResponse(w)
+	if err := internal.ReadBody(r, &e); err != nil {
+		h.respondError(w, err)
 		return
 	}
-	internal.JsonResponse(w, exercise)
+
+	exercise, err := h.service.CreateExercise(r.Context(), e)
+	if err != nil {
+		h.respondError(w, err)
+		return
+	}
+	internal.JsonResponse(w, http.StatusCreated, exercise)
 }

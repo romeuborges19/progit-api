@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"main/internal/db"
@@ -28,7 +29,7 @@ type Exercise struct {
 }
 
 func (s *Service) CreateMuscle(ctx context.Context, in MuscleCreate) (Muscle, error) {
-	if err := s.requireName(in.Name); err != nil {
+	if err := s.requireName(&in.Name); err != nil {
 		return Muscle{}, err
 	}
 	row, err := s.queries.CreateMuscle(ctx, in.Name)
@@ -59,7 +60,7 @@ func (s *Service) ListExercises(ctx context.Context) ([]Exercise, error) {
 }
 
 func (s *Service) CreateExercise(ctx context.Context, in ExerciseCreate) (Exercise, error) {
-	if err := s.requireName(in.Name); err != nil {
+	if err := s.requireName(&in.Name); err != nil {
 		return Exercise{}, err
 	}
 
@@ -87,7 +88,11 @@ func (s *Service) CreateExercise(ctx context.Context, in ExerciseCreate) (Exerci
 		return nil
 	})
 	if err != nil {
-		return Exercise{}, s.translate(err)
+		err = s.translate(err)
+		if errors.Is(err, ErrConflict) {
+			return Exercise{}, ErrConflict.New("exercise_already_exists", "exercise %q already exists", in.Name)
+		}
+		return Exercise{}, err
 	}
 	return created, nil
 }

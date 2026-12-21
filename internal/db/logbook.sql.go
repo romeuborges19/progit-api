@@ -94,7 +94,7 @@ func (q *Queries) CreateSessionSet(ctx context.Context, arg CreateSessionSetPara
 const finishSession = `-- name: FinishSession :one
 UPDATE sessions
 SET finished_at = COALESCE($1::timestamptz, now())
-WHERE id = $2 AND user_id = $3
+WHERE id = $2 AND user_id = $3 AND finished_at IS NULL
 RETURNING id, workout_id, started_at, finished_at, notes, user_id
 `
 

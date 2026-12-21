@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -43,7 +44,13 @@ func TestSessionLogsExecutedSets(t *testing.T) {
 	missing := int32(999)
 	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
 		ExerciseID: f.exercise.ID, WorkoutExerciseID: &missing, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
-	}, http.StatusBadRequest, "workout_exercise_not_found")
+	}, http.StatusBadRequest, "workout_exercise_mismatch")
+
+	var squat domain.Exercise
+	c.call(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "Agachamento"}, http.StatusCreated, &squat)
+	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
+		ExerciseID: squat.ID, WorkoutExerciseID: &plannedA.ID, ExerciseOrder: 1, SetNumber: 2, Reps: 8, Weight: 100,
+	}, http.StatusBadRequest, "exercise_mismatch")
 	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
 		ExerciseID: f.exercise.ID, ExerciseOrder: 1, SetNumber: 1, Reps: 8, Weight: 100,
 	}, http.StatusConflict, "already_exists")
@@ -71,4 +78,34 @@ func TestFinishSession(t *testing.T) {
 		t.Fatalf("session = %+v", session)
 	}
 	c.call(http.MethodPost, "/session/999/finish", nil, http.StatusNotFound, nil)
+
+	c.callError(http.MethodPost, "/session/1/finish", nil, http.StatusConflict, "session_finished")
+	c.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
+		ExerciseID: 1, ExerciseOrder: 1, SetNumber: 1, Reps: 8, Weight: 10,
+	}, http.StatusConflict, "session_finished")
+	env.signedUp(t, "bob").callError(http.MethodPost, "/session/1/finish", nil, http.StatusNotFound, "not_found")
+}
+
+func TestWorkoutExerciseIDsDoNotLeakAcrossUsers(t *testing.T) {
+	alice := env.client(t)
+	f := alice.seedPlan()
+	var planned domain.WorkoutExercise
+	alice.call(http.MethodPost, "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 3, Reps: 8}, http.StatusCreated, &planned)
+
+	bob := env.signedUp(t, "bob")
+	bob.call(http.MethodPost, "/program", domain.ProgramCreate{Name: "P"}, http.StatusCreated, nil)
+	bob.call(http.MethodPost, "/program/2/training-block", domain.TrainingBlockCreate{Name: "B"}, http.StatusCreated, nil)
+	bob.call(http.MethodPost, "/program/2/training-block/2/week", domain.TrainingWeekCreate{Name: "S"}, http.StatusCreated, nil)
+	bob.call(http.MethodPost, "/program/2/training-block/2/week/2/workout", domain.WorkoutCreate{Name: "W"}, http.StatusCreated, nil)
+	bob.call(http.MethodPost, "/workout/2/session", nil, http.StatusCreated, nil)
+
+	missing := int32(999)
+	for _, id := range []*int32{&planned.ID, &missing} {
+		got := bob.callError(http.MethodPost, "/session/1/set", domain.SessionSetCreate{
+			ExerciseID: f.exercise.ID, WorkoutExerciseID: id, ExerciseOrder: 1, SetNumber: 1, Reps: 8, Weight: 10,
+		}, http.StatusBadRequest, "workout_exercise_mismatch")
+		if want := fmt.Sprintf("workout exercise %d does not belong to this workout", *id); got.Error != want {
+			t.Errorf("error = %q, want %q", got.Error, want)
+		}
+	}
 }

@@ -55,15 +55,17 @@ type SessionSet struct {
 }
 
 type TrainingBlock struct {
-	ID        int32
-	Name      string
-	ProgramID int32
+	ID         int32
+	Name       string
+	ProgramID  int32
+	BlockOrder int32
 }
 
 type TrainingWeek struct {
 	ID              int32
 	Name            string
 	TrainingBlockID int32
+	WeekOrder       int32
 }
 
 type User struct {
@@ -80,6 +82,7 @@ type Workout struct {
 	Name           string
 	Focus          string
 	TrainingWeekID int32
+	WorkoutOrder   int32
 }
 
 type WorkoutExercise struct {

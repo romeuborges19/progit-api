@@ -15,23 +15,21 @@ import (
 // @Param    data body domain.SessionCreate true "input"
 // @Success  201 {object} domain.Session
 // @Router   /workout/{workout_id}/session [post]
-func (h *Handler) startSession(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) startSession(w http.ResponseWriter, r *http.Request) error {
 	ids, err := h.pathIDs(r, "workout_id")
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	var in domain.SessionCreate
 	if err := h.decode(w, r, &in); err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	session, err := h.service.StartSession(r.Context(), h.userID(r), ids[0], in)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	h.writeJSON(w, http.StatusCreated, session)
+	return nil
 }
 
 // @Summary  Registrar série executada
@@ -43,23 +41,21 @@ func (h *Handler) startSession(w http.ResponseWriter, r *http.Request) {
 // @Param    data body domain.SessionSetCreate true "input"
 // @Success  201 {object} domain.SessionSet
 // @Router   /session/{session_id}/set [post]
-func (h *Handler) logSessionSet(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) logSessionSet(w http.ResponseWriter, r *http.Request) error {
 	ids, err := h.pathIDs(r, "session_id")
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	var in domain.SessionSetCreate
 	if err := h.decode(w, r, &in); err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	set, err := h.service.LogSessionSet(r.Context(), h.userID(r), ids[0], in)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	h.writeJSON(w, http.StatusCreated, set)
+	return nil
 }
 
 // @Summary  Finalizar sessão
@@ -71,21 +67,19 @@ func (h *Handler) logSessionSet(w http.ResponseWriter, r *http.Request) {
 // @Param    data body domain.SessionFinish true "input"
 // @Success  200 {object} domain.Session
 // @Router   /session/{session_id}/finish [post]
-func (h *Handler) finishSession(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) finishSession(w http.ResponseWriter, r *http.Request) error {
 	ids, err := h.pathIDs(r, "session_id")
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	var in domain.SessionFinish
 	if err := h.decode(w, r, &in); err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	session, err := h.service.FinishSession(r.Context(), h.userID(r), ids[0], in)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	h.writeJSON(w, http.StatusOK, session)
+	return nil
 }

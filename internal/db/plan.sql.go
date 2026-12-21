@@ -43,7 +43,9 @@ func (q *Queries) CreateProgram(ctx context.Context, arg CreateProgramParams) (P
 }
 
 const createTrainingBlock = `-- name: CreateTrainingBlock :one
-INSERT INTO training_blocks (name, program_id) VALUES ($1, $2) RETURNING id, name, program_id
+INSERT INTO training_blocks (name, program_id, block_order)
+VALUES ($1, $2, (SELECT COALESCE(MAX(block_order), 0) + 1 FROM training_blocks WHERE program_id = $2))
+RETURNING id, name, program_id, block_order
 `
 
 type CreateTrainingBlockParams struct {
@@ -54,12 +56,19 @@ type CreateTrainingBlockParams struct {
 func (q *Queries) CreateTrainingBlock(ctx context.Context, arg CreateTrainingBlockParams) (TrainingBlock, error) {
 	row := q.db.QueryRow(ctx, createTrainingBlock, arg.Name, arg.ProgramID)
 	var i TrainingBlock
-	err := row.Scan(&i.ID, &i.Name, &i.ProgramID)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.ProgramID,
+		&i.BlockOrder,
+	)
 	return i, err
 }
 
 const createTrainingWeek = `-- name: CreateTrainingWeek :one
-INSERT INTO training_weeks (name, training_block_id) VALUES ($1, $2) RETURNING id, name, training_block_id
+INSERT INTO training_weeks (name, training_block_id, week_order)
+VALUES ($1, $2, (SELECT COALESCE(MAX(week_order), 0) + 1 FROM training_weeks WHERE training_block_id = $2))
+RETURNING id, name, training_block_id, week_order
 `
 
 type CreateTrainingWeekParams struct {
@@ -70,12 +79,19 @@ type CreateTrainingWeekParams struct {
 func (q *Queries) CreateTrainingWeek(ctx context.Context, arg CreateTrainingWeekParams) (TrainingWeek, error) {
 	row := q.db.QueryRow(ctx, createTrainingWeek, arg.Name, arg.TrainingBlockID)
 	var i TrainingWeek
-	err := row.Scan(&i.ID, &i.Name, &i.TrainingBlockID)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.TrainingBlockID,
+		&i.WeekOrder,
+	)
 	return i, err
 }
 
 const createWorkout = `-- name: CreateWorkout :one
-INSERT INTO workouts (name, focus, training_week_id) VALUES ($1, $2, $3) RETURNING id, name, focus, training_week_id
+INSERT INTO workouts (name, focus, training_week_id, workout_order)
+VALUES ($1, $2, $3, (SELECT COALESCE(MAX(workout_order), 0) + 1 FROM workouts WHERE training_week_id = $3))
+RETURNING id, name, focus, training_week_id, workout_order
 `
 
 type CreateWorkoutParams struct {
@@ -92,6 +108,7 @@ func (q *Queries) CreateWorkout(ctx context.Context, arg CreateWorkoutParams) (W
 		&i.Name,
 		&i.Focus,
 		&i.TrainingWeekID,
+		&i.WorkoutOrder,
 	)
 	return i, err
 }
@@ -139,6 +156,77 @@ func (q *Queries) CreateWorkoutExercise(ctx context.Context, arg CreateWorkoutEx
 	return i, err
 }
 
+const deleteProgram = `-- name: DeleteProgram :execrows
+DELETE FROM programs WHERE id = $1 AND author_id = $2
+`
+
+type DeleteProgramParams struct {
+	ID       int32
+	AuthorID int32
+}
+
+func (q *Queries) DeleteProgram(ctx context.Context, arg DeleteProgramParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProgram, arg.ID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTrainingBlock = `-- name: DeleteTrainingBlock :execrows
+DELETE FROM training_blocks b
+USING programs p
+WHERE b.id = $1
+  AND p.id = b.program_id
+  AND p.id = $2
+  AND p.author_id = $3
+`
+
+type DeleteTrainingBlockParams struct {
+	BlockID   int32
+	ProgramID int32
+	AuthorID  int32
+}
+
+func (q *Queries) DeleteTrainingBlock(ctx context.Context, arg DeleteTrainingBlockParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTrainingBlock, arg.BlockID, arg.ProgramID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteTrainingWeek = `-- name: DeleteTrainingWeek :execrows
+DELETE FROM training_weeks w
+USING training_blocks b, programs p
+WHERE w.id = $1
+  AND b.id = w.training_block_id
+  AND b.id = $2
+  AND p.id = b.program_id
+  AND p.id = $3
+  AND p.author_id = $4
+`
+
+type DeleteTrainingWeekParams struct {
+	WeekID    int32
+	BlockID   int32
+	ProgramID int32
+	AuthorID  int32
+}
+
+func (q *Queries) DeleteTrainingWeek(ctx context.Context, arg DeleteTrainingWeekParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTrainingWeek,
+		arg.WeekID,
+		arg.BlockID,
+		arg.ProgramID,
+		arg.AuthorID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteWorkout = `-- name: DeleteWorkout :execrows
 DELETE FROM workouts w
 USING training_weeks tw, training_blocks b, programs p
@@ -164,7 +252,7 @@ func (q *Queries) DeleteWorkout(ctx context.Context, arg DeleteWorkoutParams) (i
 
 const deleteWorkoutExercisesExcept = `-- name: DeleteWorkoutExercisesExcept :exec
 DELETE FROM workout_exercises
-WHERE workout_id = $1 AND NOT (id = ANY($2::int[]))
+WHERE workout_id = $1 AND NOT (id = ANY(COALESCE($2::int[], '{}')))
 `
 
 type DeleteWorkoutExercisesExceptParams struct {
@@ -190,40 +278,6 @@ func (q *Queries) GetProgram(ctx context.Context, arg GetProgramParams) (Program
 	row := q.db.QueryRow(ctx, getProgram, arg.ID, arg.AuthorID)
 	var i Program
 	err := row.Scan(&i.ID, &i.Name, &i.AuthorID)
-	return i, err
-}
-
-const getTrainingBlockInProgram = `-- name: GetTrainingBlockInProgram :one
-SELECT b.id, b.name, p.id AS program_id, p.name AS program_name, p.author_id AS program_author_id
-FROM training_blocks b
-JOIN programs p ON p.id = b.program_id
-WHERE b.id = $1 AND p.id = $2 AND p.author_id = $3
-`
-
-type GetTrainingBlockInProgramParams struct {
-	BlockID   int32
-	ProgramID int32
-	AuthorID  int32
-}
-
-type GetTrainingBlockInProgramRow struct {
-	ID              int32
-	Name            string
-	ProgramID       int32
-	ProgramName     string
-	ProgramAuthorID int32
-}
-
-func (q *Queries) GetTrainingBlockInProgram(ctx context.Context, arg GetTrainingBlockInProgramParams) (GetTrainingBlockInProgramRow, error) {
-	row := q.db.QueryRow(ctx, getTrainingBlockInProgram, arg.BlockID, arg.ProgramID, arg.AuthorID)
-	var i GetTrainingBlockInProgramRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.ProgramID,
-		&i.ProgramName,
-		&i.ProgramAuthorID,
-	)
 	return i, err
 }
 
@@ -274,37 +328,17 @@ func (q *Queries) GetTrainingWeekInBlock(ctx context.Context, arg GetTrainingWee
 	return i, err
 }
 
-const getWorkout = `-- name: GetWorkout :one
-SELECT w.id, w.name, w.focus, w.training_week_id FROM workouts w
-JOIN training_weeks tw ON tw.id = w.training_week_id
-JOIN training_blocks b ON b.id = tw.training_block_id
-JOIN programs p ON p.id = b.program_id
-WHERE w.id = $1 AND p.author_id = $2
+const getWorkoutExerciseInWorkout = `-- name: GetWorkoutExerciseInWorkout :one
+SELECT id, workout_id, exercise_id, exercise_order, sets, reps, weight, rpe, rir FROM workout_exercises WHERE id = $1 AND workout_id = $2 FOR SHARE
 `
 
-type GetWorkoutParams struct {
-	ID       int32
-	AuthorID int32
+type GetWorkoutExerciseInWorkoutParams struct {
+	ID        int32
+	WorkoutID int32
 }
 
-func (q *Queries) GetWorkout(ctx context.Context, arg GetWorkoutParams) (Workout, error) {
-	row := q.db.QueryRow(ctx, getWorkout, arg.ID, arg.AuthorID)
-	var i Workout
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Focus,
-		&i.TrainingWeekID,
-	)
-	return i, err
-}
-
-const getWorkoutExercise = `-- name: GetWorkoutExercise :one
-SELECT id, workout_id, exercise_id, exercise_order, sets, reps, weight, rpe, rir FROM workout_exercises WHERE id = $1
-`
-
-func (q *Queries) GetWorkoutExercise(ctx context.Context, id int32) (WorkoutExercise, error) {
-	row := q.db.QueryRow(ctx, getWorkoutExercise, id)
+func (q *Queries) GetWorkoutExerciseInWorkout(ctx context.Context, arg GetWorkoutExerciseInWorkoutParams) (WorkoutExercise, error) {
+	row := q.db.QueryRow(ctx, getWorkoutExerciseInWorkout, arg.ID, arg.WorkoutID)
 	var i WorkoutExercise
 	err := row.Scan(
 		&i.ID,
@@ -321,11 +355,18 @@ func (q *Queries) GetWorkoutExercise(ctx context.Context, id int32) (WorkoutExer
 }
 
 const listProgramBlocks = `-- name: ListProgramBlocks :many
-SELECT id, name, program_id FROM training_blocks WHERE program_id = $1 ORDER BY id
+SELECT b.id, b.name, b.program_id, b.block_order FROM training_blocks b
+WHERE b.program_id = $1 AND ($2::int IS NULL OR b.id = $2::int)
+ORDER BY b.block_order, b.id
 `
 
-func (q *Queries) ListProgramBlocks(ctx context.Context, programID int32) ([]TrainingBlock, error) {
-	rows, err := q.db.Query(ctx, listProgramBlocks, programID)
+type ListProgramBlocksParams struct {
+	ProgramID int32
+	BlockID   *int32
+}
+
+func (q *Queries) ListProgramBlocks(ctx context.Context, arg ListProgramBlocksParams) ([]TrainingBlock, error) {
+	rows, err := q.db.Query(ctx, listProgramBlocks, arg.ProgramID, arg.BlockID)
 	if err != nil {
 		return nil, err
 	}
@@ -333,7 +374,12 @@ func (q *Queries) ListProgramBlocks(ctx context.Context, programID int32) ([]Tra
 	var items []TrainingBlock
 	for rows.Next() {
 		var i TrainingBlock
-		if err := rows.Scan(&i.ID, &i.Name, &i.ProgramID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ProgramID,
+			&i.BlockOrder,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -345,14 +391,19 @@ func (q *Queries) ListProgramBlocks(ctx context.Context, programID int32) ([]Tra
 }
 
 const listProgramWeeks = `-- name: ListProgramWeeks :many
-SELECT w.id, w.name, w.training_block_id FROM training_weeks w
+SELECT w.id, w.name, w.training_block_id, w.week_order FROM training_weeks w
 JOIN training_blocks b ON b.id = w.training_block_id
-WHERE b.program_id = $1
-ORDER BY w.id
+WHERE b.program_id = $1 AND ($2::int IS NULL OR b.id = $2::int)
+ORDER BY w.week_order, w.id
 `
 
-func (q *Queries) ListProgramWeeks(ctx context.Context, programID int32) ([]TrainingWeek, error) {
-	rows, err := q.db.Query(ctx, listProgramWeeks, programID)
+type ListProgramWeeksParams struct {
+	ProgramID int32
+	BlockID   *int32
+}
+
+func (q *Queries) ListProgramWeeks(ctx context.Context, arg ListProgramWeeksParams) ([]TrainingWeek, error) {
+	rows, err := q.db.Query(ctx, listProgramWeeks, arg.ProgramID, arg.BlockID)
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +411,12 @@ func (q *Queries) ListProgramWeeks(ctx context.Context, programID int32) ([]Trai
 	var items []TrainingWeek
 	for rows.Next() {
 		var i TrainingWeek
-		if err := rows.Scan(&i.ID, &i.Name, &i.TrainingBlockID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.TrainingBlockID,
+			&i.WeekOrder,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -372,32 +428,28 @@ func (q *Queries) ListProgramWeeks(ctx context.Context, programID int32) ([]Trai
 }
 
 const listProgramWorkoutExercises = `-- name: ListProgramWorkoutExercises :many
-SELECT we.id, we.workout_id, we.exercise_order, we.sets, we.reps, we.weight, we.rpe, we.rir,
-       e.id AS exercise_id, e.name AS exercise_name
+SELECT we.id, we.workout_id, we.exercise_id, we.exercise_order, we.sets, we.reps, we.weight, we.rpe, we.rir, e.name AS exercise_name
 FROM workout_exercises we
 JOIN exercises e ON e.id = we.exercise_id
 JOIN workouts wo ON wo.id = we.workout_id
 JOIN training_weeks w ON w.id = wo.training_week_id
 JOIN training_blocks b ON b.id = w.training_block_id
-WHERE b.program_id = $1
+WHERE b.program_id = $1 AND ($2::int IS NULL OR b.id = $2::int)
 ORDER BY we.workout_id, we.exercise_order
 `
 
-type ListProgramWorkoutExercisesRow struct {
-	ID            int32
-	WorkoutID     int32
-	ExerciseOrder int32
-	Sets          int32
-	Reps          int32
-	Weight        *float64
-	RPE           *float64
-	RIR           *float64
-	ExerciseID    int32
-	ExerciseName  string
+type ListProgramWorkoutExercisesParams struct {
+	ProgramID int32
+	BlockID   *int32
 }
 
-func (q *Queries) ListProgramWorkoutExercises(ctx context.Context, programID int32) ([]ListProgramWorkoutExercisesRow, error) {
-	rows, err := q.db.Query(ctx, listProgramWorkoutExercises, programID)
+type ListProgramWorkoutExercisesRow struct {
+	WorkoutExercise WorkoutExercise
+	ExerciseName    string
+}
+
+func (q *Queries) ListProgramWorkoutExercises(ctx context.Context, arg ListProgramWorkoutExercisesParams) ([]ListProgramWorkoutExercisesRow, error) {
+	rows, err := q.db.Query(ctx, listProgramWorkoutExercises, arg.ProgramID, arg.BlockID)
 	if err != nil {
 		return nil, err
 	}
@@ -406,15 +458,15 @@ func (q *Queries) ListProgramWorkoutExercises(ctx context.Context, programID int
 	for rows.Next() {
 		var i ListProgramWorkoutExercisesRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.WorkoutID,
-			&i.ExerciseOrder,
-			&i.Sets,
-			&i.Reps,
-			&i.Weight,
-			&i.RPE,
-			&i.RIR,
-			&i.ExerciseID,
+			&i.WorkoutExercise.ID,
+			&i.WorkoutExercise.WorkoutID,
+			&i.WorkoutExercise.ExerciseID,
+			&i.WorkoutExercise.ExerciseOrder,
+			&i.WorkoutExercise.Sets,
+			&i.WorkoutExercise.Reps,
+			&i.WorkoutExercise.Weight,
+			&i.WorkoutExercise.RPE,
+			&i.WorkoutExercise.RIR,
 			&i.ExerciseName,
 		); err != nil {
 			return nil, err
@@ -428,15 +480,20 @@ func (q *Queries) ListProgramWorkoutExercises(ctx context.Context, programID int
 }
 
 const listProgramWorkouts = `-- name: ListProgramWorkouts :many
-SELECT wo.id, wo.name, wo.focus, wo.training_week_id FROM workouts wo
+SELECT wo.id, wo.name, wo.focus, wo.training_week_id, wo.workout_order FROM workouts wo
 JOIN training_weeks w ON w.id = wo.training_week_id
 JOIN training_blocks b ON b.id = w.training_block_id
-WHERE b.program_id = $1
-ORDER BY wo.id
+WHERE b.program_id = $1 AND ($2::int IS NULL OR b.id = $2::int)
+ORDER BY wo.workout_order, wo.id
 `
 
-func (q *Queries) ListProgramWorkouts(ctx context.Context, programID int32) ([]Workout, error) {
-	rows, err := q.db.Query(ctx, listProgramWorkouts, programID)
+type ListProgramWorkoutsParams struct {
+	ProgramID int32
+	BlockID   *int32
+}
+
+func (q *Queries) ListProgramWorkouts(ctx context.Context, arg ListProgramWorkoutsParams) ([]Workout, error) {
+	rows, err := q.db.Query(ctx, listProgramWorkouts, arg.ProgramID, arg.BlockID)
 	if err != nil {
 		return nil, err
 	}
@@ -449,6 +506,7 @@ func (q *Queries) ListProgramWorkouts(ctx context.Context, programID int32) ([]W
 			&i.Name,
 			&i.Focus,
 			&i.TrainingWeekID,
+			&i.WorkoutOrder,
 		); err != nil {
 			return nil, err
 		}
@@ -461,47 +519,42 @@ func (q *Queries) ListProgramWorkouts(ctx context.Context, programID int32) ([]W
 }
 
 const listPrograms = `-- name: ListPrograms :many
-SELECT id, name, author_id FROM programs WHERE author_id = $1 ORDER BY id
+SELECT p.id, p.name, p.author_id,
+       count(DISTINCT b.id)::int AS block_count,
+       count(DISTINCT w.id)::int AS week_count,
+       count(wo.id)::int AS workout_count
+FROM programs p
+LEFT JOIN training_blocks b ON b.program_id = p.id
+LEFT JOIN training_weeks w ON w.training_block_id = b.id
+LEFT JOIN workouts wo ON wo.training_week_id = w.id
+WHERE p.author_id = $1
+GROUP BY p.id
+ORDER BY p.id
 `
 
-func (q *Queries) ListPrograms(ctx context.Context, authorID int32) ([]Program, error) {
+type ListProgramsRow struct {
+	Program      Program
+	BlockCount   int32
+	WeekCount    int32
+	WorkoutCount int32
+}
+
+func (q *Queries) ListPrograms(ctx context.Context, authorID int32) ([]ListProgramsRow, error) {
 	rows, err := q.db.Query(ctx, listPrograms, authorID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Program
+	var items []ListProgramsRow
 	for rows.Next() {
-		var i Program
-		if err := rows.Scan(&i.ID, &i.Name, &i.AuthorID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listWeekWorkouts = `-- name: ListWeekWorkouts :many
-SELECT id, name, focus, training_week_id FROM workouts WHERE training_week_id = $1 ORDER BY id
-`
-
-func (q *Queries) ListWeekWorkouts(ctx context.Context, trainingWeekID int32) ([]Workout, error) {
-	rows, err := q.db.Query(ctx, listWeekWorkouts, trainingWeekID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []Workout
-	for rows.Next() {
-		var i Workout
+		var i ListProgramsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Focus,
-			&i.TrainingWeekID,
+			&i.Program.ID,
+			&i.Program.Name,
+			&i.Program.AuthorID,
+			&i.BlockCount,
+			&i.WeekCount,
+			&i.WorkoutCount,
 		); err != nil {
 			return nil, err
 		}
@@ -513,65 +566,12 @@ func (q *Queries) ListWeekWorkouts(ctx context.Context, trainingWeekID int32) ([
 	return items, nil
 }
 
-const listWorkoutExerciseDetails = `-- name: ListWorkoutExerciseDetails :many
-SELECT we.id, we.workout_id, we.exercise_order, we.sets, we.reps, we.weight, we.rpe, we.rir,
-       e.id AS exercise_id, e.name AS exercise_name
-FROM workout_exercises we
-JOIN exercises e ON e.id = we.exercise_id
-WHERE we.workout_id = $1
-ORDER BY we.exercise_order
+const listTrainingBlockIDs = `-- name: ListTrainingBlockIDs :many
+SELECT id FROM training_blocks WHERE program_id = $1
 `
 
-type ListWorkoutExerciseDetailsRow struct {
-	ID            int32
-	WorkoutID     int32
-	ExerciseOrder int32
-	Sets          int32
-	Reps          int32
-	Weight        *float64
-	RPE           *float64
-	RIR           *float64
-	ExerciseID    int32
-	ExerciseName  string
-}
-
-func (q *Queries) ListWorkoutExerciseDetails(ctx context.Context, workoutID int32) ([]ListWorkoutExerciseDetailsRow, error) {
-	rows, err := q.db.Query(ctx, listWorkoutExerciseDetails, workoutID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListWorkoutExerciseDetailsRow
-	for rows.Next() {
-		var i ListWorkoutExerciseDetailsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.WorkoutID,
-			&i.ExerciseOrder,
-			&i.Sets,
-			&i.Reps,
-			&i.Weight,
-			&i.RPE,
-			&i.RIR,
-			&i.ExerciseID,
-			&i.ExerciseName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listWorkoutExerciseIDs = `-- name: ListWorkoutExerciseIDs :many
-SELECT id FROM workout_exercises WHERE workout_id = $1
-`
-
-func (q *Queries) ListWorkoutExerciseIDs(ctx context.Context, workoutID int32) ([]int32, error) {
-	rows, err := q.db.Query(ctx, listWorkoutExerciseIDs, workoutID)
+func (q *Queries) ListTrainingBlockIDs(ctx context.Context, programID int32) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listTrainingBlockIDs, programID)
 	if err != nil {
 		return nil, err
 	}
@@ -590,8 +590,403 @@ func (q *Queries) ListWorkoutExerciseIDs(ctx context.Context, workoutID int32) (
 	return items, nil
 }
 
+const listTrainingWeekIDs = `-- name: ListTrainingWeekIDs :many
+SELECT id FROM training_weeks WHERE training_block_id = $1
+`
+
+func (q *Queries) ListTrainingWeekIDs(ctx context.Context, trainingBlockID int32) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listTrainingWeekIDs, trainingBlockID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWeekWorkouts = `-- name: ListWeekWorkouts :many
+SELECT id, name, focus, training_week_id, workout_order FROM workouts WHERE training_week_id = $1 ORDER BY workout_order, id
+`
+
+func (q *Queries) ListWeekWorkouts(ctx context.Context, trainingWeekID int32) ([]Workout, error) {
+	rows, err := q.db.Query(ctx, listWeekWorkouts, trainingWeekID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Workout
+	for rows.Next() {
+		var i Workout
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Focus,
+			&i.TrainingWeekID,
+			&i.WorkoutOrder,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkoutExerciseDetails = `-- name: ListWorkoutExerciseDetails :many
+SELECT we.id, we.workout_id, we.exercise_id, we.exercise_order, we.sets, we.reps, we.weight, we.rpe, we.rir, e.name AS exercise_name
+FROM workout_exercises we
+JOIN exercises e ON e.id = we.exercise_id
+WHERE we.workout_id = $1
+ORDER BY we.exercise_order
+`
+
+type ListWorkoutExerciseDetailsRow struct {
+	WorkoutExercise WorkoutExercise
+	ExerciseName    string
+}
+
+func (q *Queries) ListWorkoutExerciseDetails(ctx context.Context, workoutID int32) ([]ListWorkoutExerciseDetailsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkoutExerciseDetails, workoutID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkoutExerciseDetailsRow
+	for rows.Next() {
+		var i ListWorkoutExerciseDetailsRow
+		if err := rows.Scan(
+			&i.WorkoutExercise.ID,
+			&i.WorkoutExercise.WorkoutID,
+			&i.WorkoutExercise.ExerciseID,
+			&i.WorkoutExercise.ExerciseOrder,
+			&i.WorkoutExercise.Sets,
+			&i.WorkoutExercise.Reps,
+			&i.WorkoutExercise.Weight,
+			&i.WorkoutExercise.RPE,
+			&i.WorkoutExercise.RIR,
+			&i.ExerciseName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkoutExercises = `-- name: ListWorkoutExercises :many
+SELECT id, workout_id, exercise_id, exercise_order, sets, reps, weight, rpe, rir FROM workout_exercises WHERE workout_id = $1 ORDER BY exercise_order
+`
+
+func (q *Queries) ListWorkoutExercises(ctx context.Context, workoutID int32) ([]WorkoutExercise, error) {
+	rows, err := q.db.Query(ctx, listWorkoutExercises, workoutID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WorkoutExercise
+	for rows.Next() {
+		var i WorkoutExercise
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkoutID,
+			&i.ExerciseID,
+			&i.ExerciseOrder,
+			&i.Sets,
+			&i.Reps,
+			&i.Weight,
+			&i.RPE,
+			&i.RIR,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkoutIDs = `-- name: ListWorkoutIDs :many
+SELECT id FROM workouts WHERE training_week_id = $1
+`
+
+func (q *Queries) ListWorkoutIDs(ctx context.Context, trainingWeekID int32) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listWorkoutIDs, trainingWeekID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockProgram = `-- name: LockProgram :one
+SELECT id, name, author_id FROM programs WHERE id = $1 AND author_id = $2 FOR NO KEY UPDATE
+`
+
+type LockProgramParams struct {
+	ID       int32
+	AuthorID int32
+}
+
+func (q *Queries) LockProgram(ctx context.Context, arg LockProgramParams) (Program, error) {
+	row := q.db.QueryRow(ctx, lockProgram, arg.ID, arg.AuthorID)
+	var i Program
+	err := row.Scan(&i.ID, &i.Name, &i.AuthorID)
+	return i, err
+}
+
+const lockTrainingBlockInProgram = `-- name: LockTrainingBlockInProgram :one
+SELECT b.id, b.name, b.block_order, p.id AS program_id, p.name AS program_name, p.author_id AS program_author_id
+FROM training_blocks b
+JOIN programs p ON p.id = b.program_id
+WHERE b.id = $1 AND p.id = $2 AND p.author_id = $3
+FOR NO KEY UPDATE OF b
+`
+
+type LockTrainingBlockInProgramParams struct {
+	BlockID   int32
+	ProgramID int32
+	AuthorID  int32
+}
+
+type LockTrainingBlockInProgramRow struct {
+	ID              int32
+	Name            string
+	BlockOrder      int32
+	ProgramID       int32
+	ProgramName     string
+	ProgramAuthorID int32
+}
+
+func (q *Queries) LockTrainingBlockInProgram(ctx context.Context, arg LockTrainingBlockInProgramParams) (LockTrainingBlockInProgramRow, error) {
+	row := q.db.QueryRow(ctx, lockTrainingBlockInProgram, arg.BlockID, arg.ProgramID, arg.AuthorID)
+	var i LockTrainingBlockInProgramRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.BlockOrder,
+		&i.ProgramID,
+		&i.ProgramName,
+		&i.ProgramAuthorID,
+	)
+	return i, err
+}
+
+const lockTrainingWeekInBlock = `-- name: LockTrainingWeekInBlock :one
+SELECT w.id, w.name, w.week_order,
+       b.id AS block_id, b.name AS block_name, b.block_order,
+       p.id AS program_id, p.name AS program_name, p.author_id AS program_author_id
+FROM training_weeks w
+JOIN training_blocks b ON b.id = w.training_block_id
+JOIN programs p ON p.id = b.program_id
+WHERE w.id = $1 AND b.id = $2 AND p.id = $3 AND p.author_id = $4
+FOR NO KEY UPDATE OF w
+`
+
+type LockTrainingWeekInBlockParams struct {
+	WeekID    int32
+	BlockID   int32
+	ProgramID int32
+	AuthorID  int32
+}
+
+type LockTrainingWeekInBlockRow struct {
+	ID              int32
+	Name            string
+	WeekOrder       int32
+	BlockID         int32
+	BlockName       string
+	BlockOrder      int32
+	ProgramID       int32
+	ProgramName     string
+	ProgramAuthorID int32
+}
+
+func (q *Queries) LockTrainingWeekInBlock(ctx context.Context, arg LockTrainingWeekInBlockParams) (LockTrainingWeekInBlockRow, error) {
+	row := q.db.QueryRow(ctx, lockTrainingWeekInBlock,
+		arg.WeekID,
+		arg.BlockID,
+		arg.ProgramID,
+		arg.AuthorID,
+	)
+	var i LockTrainingWeekInBlockRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.WeekOrder,
+		&i.BlockID,
+		&i.BlockName,
+		&i.BlockOrder,
+		&i.ProgramID,
+		&i.ProgramName,
+		&i.ProgramAuthorID,
+	)
+	return i, err
+}
+
+const lockWorkout = `-- name: LockWorkout :one
+SELECT w.id, w.name, w.focus, w.training_week_id, w.workout_order FROM workouts w
+JOIN training_weeks tw ON tw.id = w.training_week_id
+JOIN training_blocks b ON b.id = tw.training_block_id
+JOIN programs p ON p.id = b.program_id
+WHERE w.id = $1 AND p.author_id = $2
+FOR NO KEY UPDATE OF w
+`
+
+type LockWorkoutParams struct {
+	ID       int32
+	AuthorID int32
+}
+
+func (q *Queries) LockWorkout(ctx context.Context, arg LockWorkoutParams) (Workout, error) {
+	row := q.db.QueryRow(ctx, lockWorkout, arg.ID, arg.AuthorID)
+	var i Workout
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Focus,
+		&i.TrainingWeekID,
+		&i.WorkoutOrder,
+	)
+	return i, err
+}
+
+const reorderTrainingBlocks = `-- name: ReorderTrainingBlocks :exec
+UPDATE training_blocks b SET block_order = o.position
+FROM unnest($2::int[]) WITH ORDINALITY AS o(id, position)
+WHERE b.id = o.id AND b.program_id = $1
+`
+
+type ReorderTrainingBlocksParams struct {
+	ProgramID int32
+	Ids       []int32
+}
+
+func (q *Queries) ReorderTrainingBlocks(ctx context.Context, arg ReorderTrainingBlocksParams) error {
+	_, err := q.db.Exec(ctx, reorderTrainingBlocks, arg.ProgramID, arg.Ids)
+	return err
+}
+
+const reorderTrainingWeeks = `-- name: ReorderTrainingWeeks :exec
+UPDATE training_weeks w SET week_order = o.position
+FROM unnest($2::int[]) WITH ORDINALITY AS o(id, position)
+WHERE w.id = o.id AND w.training_block_id = $1
+`
+
+type ReorderTrainingWeeksParams struct {
+	TrainingBlockID int32
+	Ids             []int32
+}
+
+func (q *Queries) ReorderTrainingWeeks(ctx context.Context, arg ReorderTrainingWeeksParams) error {
+	_, err := q.db.Exec(ctx, reorderTrainingWeeks, arg.TrainingBlockID, arg.Ids)
+	return err
+}
+
+const reorderWorkouts = `-- name: ReorderWorkouts :exec
+UPDATE workouts wo SET workout_order = o.position
+FROM unnest($2::int[]) WITH ORDINALITY AS o(id, position)
+WHERE wo.id = o.id AND wo.training_week_id = $1
+`
+
+type ReorderWorkoutsParams struct {
+	TrainingWeekID int32
+	Ids            []int32
+}
+
+func (q *Queries) ReorderWorkouts(ctx context.Context, arg ReorderWorkoutsParams) error {
+	_, err := q.db.Exec(ctx, reorderWorkouts, arg.TrainingWeekID, arg.Ids)
+	return err
+}
+
+const updateProgramName = `-- name: UpdateProgramName :one
+UPDATE programs SET name = $1 WHERE id = $2 AND author_id = $3 RETURNING id, name, author_id
+`
+
+type UpdateProgramNameParams struct {
+	Name     string
+	ID       int32
+	AuthorID int32
+}
+
+func (q *Queries) UpdateProgramName(ctx context.Context, arg UpdateProgramNameParams) (Program, error) {
+	row := q.db.QueryRow(ctx, updateProgramName, arg.Name, arg.ID, arg.AuthorID)
+	var i Program
+	err := row.Scan(&i.ID, &i.Name, &i.AuthorID)
+	return i, err
+}
+
+const updateTrainingBlockName = `-- name: UpdateTrainingBlockName :one
+UPDATE training_blocks SET name = $1 WHERE id = $2 RETURNING id, name, program_id, block_order
+`
+
+type UpdateTrainingBlockNameParams struct {
+	Name string
+	ID   int32
+}
+
+func (q *Queries) UpdateTrainingBlockName(ctx context.Context, arg UpdateTrainingBlockNameParams) (TrainingBlock, error) {
+	row := q.db.QueryRow(ctx, updateTrainingBlockName, arg.Name, arg.ID)
+	var i TrainingBlock
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.ProgramID,
+		&i.BlockOrder,
+	)
+	return i, err
+}
+
+const updateTrainingWeekName = `-- name: UpdateTrainingWeekName :one
+UPDATE training_weeks SET name = $1 WHERE id = $2 RETURNING id, name, training_block_id, week_order
+`
+
+type UpdateTrainingWeekNameParams struct {
+	Name string
+	ID   int32
+}
+
+func (q *Queries) UpdateTrainingWeekName(ctx context.Context, arg UpdateTrainingWeekNameParams) (TrainingWeek, error) {
+	row := q.db.QueryRow(ctx, updateTrainingWeekName, arg.Name, arg.ID)
+	var i TrainingWeek
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.TrainingBlockID,
+		&i.WeekOrder,
+	)
+	return i, err
+}
+
 const updateWorkout = `-- name: UpdateWorkout :one
-UPDATE workouts SET name = $1, focus = $2 WHERE id = $3 RETURNING id, name, focus, training_week_id
+UPDATE workouts SET name = $1, focus = $2 WHERE id = $3 RETURNING id, name, focus, training_week_id, workout_order
 `
 
 type UpdateWorkoutParams struct {
@@ -608,19 +1003,19 @@ func (q *Queries) UpdateWorkout(ctx context.Context, arg UpdateWorkoutParams) (W
 		&i.Name,
 		&i.Focus,
 		&i.TrainingWeekID,
+		&i.WorkoutOrder,
 	)
 	return i, err
 }
 
-const updateWorkoutExercise = `-- name: UpdateWorkoutExercise :exec
+const updateWorkoutExercise = `-- name: UpdateWorkoutExercise :execrows
 UPDATE workout_exercises
-SET exercise_id = $1, exercise_order = $2, sets = $3, reps = $4,
-    weight = $5, rpe = $6, rir = $7
-WHERE id = $8 AND workout_id = $9
+SET exercise_order = $1, sets = $2, reps = $3,
+    weight = $4, rpe = $5, rir = $6
+WHERE id = $7 AND workout_id = $8
 `
 
 type UpdateWorkoutExerciseParams struct {
-	ExerciseID    int32
 	ExerciseOrder int32
 	Sets          int32
 	Reps          int32
@@ -631,9 +1026,8 @@ type UpdateWorkoutExerciseParams struct {
 	WorkoutID     int32
 }
 
-func (q *Queries) UpdateWorkoutExercise(ctx context.Context, arg UpdateWorkoutExerciseParams) error {
-	_, err := q.db.Exec(ctx, updateWorkoutExercise,
-		arg.ExerciseID,
+func (q *Queries) UpdateWorkoutExercise(ctx context.Context, arg UpdateWorkoutExerciseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateWorkoutExercise,
 		arg.ExerciseOrder,
 		arg.Sets,
 		arg.Reps,
@@ -643,5 +1037,8 @@ func (q *Queries) UpdateWorkoutExercise(ctx context.Context, arg UpdateWorkoutEx
 		arg.ID,
 		arg.WorkoutID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

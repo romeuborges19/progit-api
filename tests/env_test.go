@@ -28,9 +28,12 @@ const (
 )
 
 type testEnv struct {
-	dsn    string
-	pool   *pgxpool.Pool
-	server *httptest.Server
+	dsn      string
+	pool     *pgxpool.Pool
+	sqlDB    *sql.DB
+	migrator *goose.Provider
+	service  *domain.Service
+	server   *httptest.Server
 }
 
 var env testEnv
@@ -47,6 +50,7 @@ func TestMain(m *testing.M) {
 	}
 	code := m.Run()
 	env.server.Close()
+	env.sqlDB.Close()
 	env.pool.Close()
 	os.Exit(code)
 }
@@ -70,7 +74,12 @@ func (e *testEnv) setup() error {
 	if err := e.migrate(ctx); err != nil {
 		return err
 	}
-	e.server = httptest.NewServer(handlers.New(domain.NewService(pool, []byte(testJWTSecret))).Routes())
+	service, err := domain.NewService(pool, []byte(testJWTSecret))
+	if err != nil {
+		return err
+	}
+	e.server = httptest.NewServer(handlers.New(service, handlers.Options{AllowedOrigins: []string{"*"}, Swagger: true}).Routes())
+	e.service = service
 	return nil
 }
 
@@ -79,12 +88,13 @@ func (e *testEnv) migrate(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	defer sqlDB.Close()
+	e.sqlDB = sqlDB
 
 	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS("../migrations"))
 	if err != nil {
 		return err
 	}
+	e.migrator = provider
 	if _, err := provider.Up(ctx); err != nil {
 		return fmt.Errorf("migrating up: %w", err)
 	}

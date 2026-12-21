@@ -13,22 +13,23 @@ type contextKey int
 const userIDKey contextKey = iota
 
 func (h *Handler) authenticate(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok || token == "" {
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			h.writeError(w, domain.ErrUnauthorized.New("missing_token", "missing bearer token"))
-			return
-		}
-
-		userID, err := h.service.Authenticate(token)
+	return h.handle(func(w http.ResponseWriter, r *http.Request) error {
+		userID, err := h.bearerUserID(r)
 		if err != nil {
 			w.Header().Set("WWW-Authenticate", "Bearer")
-			h.writeError(w, err)
-			return
+			return err
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIDKey, userID)))
+		return nil
 	})
+}
+
+func (h *Handler) bearerUserID(r *http.Request) (int32, error) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" {
+		return 0, domain.ErrUnauthorized.New("missing_token", "missing bearer token")
+	}
+	return h.service.Authenticate(token)
 }
 
 func (h *Handler) userID(r *http.Request) int32 {
@@ -42,18 +43,17 @@ func (h *Handler) userID(r *http.Request) int32 {
 // @Param    data body domain.UserCreate true "input"
 // @Success  201 {object} domain.User
 // @Router   /auth/user [post]
-func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) register(w http.ResponseWriter, r *http.Request) error {
 	var in domain.UserCreate
 	if err := h.decode(w, r, &in); err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	user, err := h.service.Register(r.Context(), in)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	h.writeJSON(w, http.StatusCreated, user)
+	return nil
 }
 
 // @Summary  Login
@@ -63,18 +63,17 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 // @Param    data body domain.UserLogin true "input"
 // @Success  200 {object} domain.TokenPair
 // @Router   /auth/login [post]
-func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) login(w http.ResponseWriter, r *http.Request) error {
 	var in domain.UserLogin
 	if err := h.decode(w, r, &in); err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	tokens, err := h.service.Login(r.Context(), in)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	h.writeJSON(w, http.StatusOK, tokens)
+	return nil
 }
 
 // @Summary  Renovar tokens
@@ -84,18 +83,17 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 // @Param    data body domain.TokenRefresh true "input"
 // @Success  200 {object} domain.TokenPair
 // @Router   /auth/refresh [post]
-func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) error {
 	var in domain.TokenRefresh
 	if err := h.decode(w, r, &in); err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	tokens, err := h.service.Refresh(r.Context(), in)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	h.writeJSON(w, http.StatusOK, tokens)
+	return nil
 }
 
 // @Summary   Usuário autenticado
@@ -104,11 +102,11 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 // @Produce   json
 // @Success   200 {object} domain.User
 // @Router    /me [get]
-func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) me(w http.ResponseWriter, r *http.Request) error {
 	user, err := h.service.GetUser(r.Context(), h.userID(r))
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return err
 	}
 	h.writeJSON(w, http.StatusOK, user)
+	return nil
 }

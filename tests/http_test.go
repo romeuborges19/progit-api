@@ -2,8 +2,12 @@ package tests
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"main/internal/domain"
+	"main/internal/handlers"
 )
 
 func TestEmptyListIsJSONArray(t *testing.T) {
@@ -29,6 +33,9 @@ func TestRejectsBadRequests(t *testing.T) {
 	}{
 		{"malformed JSON", http.MethodPost, "/program", "{bad", http.StatusBadRequest, "invalid_json"},
 		{"unknown field", http.MethodPost, "/program", `{"name":"P","id":9}`, http.StatusBadRequest, "invalid_json"},
+		{"trailing JSON", http.MethodPost, "/program", `{"name":"P"}{"name":"Q"}`, http.StatusBadRequest, "invalid_json"},
+		{"trailing garbage", http.MethodPost, "/program", `{"name":"P"} x`, http.StatusBadRequest, "invalid_json"},
+		{"body too large", http.MethodPost, "/program", `{"name":"` + strings.Repeat("x", 1<<20) + `"}`, http.StatusRequestEntityTooLarge, "body_too_large"},
 		{"blank name", http.MethodPost, "/program", `{"name":"  "}`, http.StatusBadRequest, "name_required"},
 		{"non-numeric id", http.MethodPost, "/program/abc/training-block", `{"name":"B"}`, http.StatusBadRequest, "invalid_path_id"},
 		{"zero id", http.MethodPost, "/program/0/training-block", `{"name":"B"}`, http.StatusBadRequest, "invalid_path_id"},
@@ -39,7 +46,48 @@ func TestRejectsBadRequests(t *testing.T) {
 			c.callError(tc.method, tc.path, tc.body, tc.want, tc.code)
 		})
 	}
-	c.call(http.MethodGet, "/program", nil, http.StatusOK, nil)
+	var programs []domain.Program
+	c.call(http.MethodGet, "/program", nil, http.StatusOK, &programs)
+	if len(programs) != 0 {
+		t.Fatalf("rejected requests created %+v", programs)
+	}
+}
+
+func TestDatabaseErrorsHideSchemaDetails(t *testing.T) {
+	c := env.client(t)
+	c.seedPlan()
+	got := c.callError(http.MethodPost, "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: 999, ExerciseOrder: 1, Sets: 3, Reps: 5}, http.StatusBadRequest, "invalid_reference")
+	for _, leak := range []string{"workout_exercises", "exercise_id", "999", "fkey"} {
+		if strings.Contains(got.Error, leak) {
+			t.Errorf("error %q exposes %q", got.Error, leak)
+		}
+	}
+}
+
+func TestConfiguredCORSAndSwagger(t *testing.T) {
+	routes := handlers.New(env.service, handlers.Options{AllowedOrigins: []string{"https://app.example"}}).Routes()
+
+	cases := []struct {
+		origin, want string
+	}{
+		{"https://app.example", "https://app.example"},
+		{"https://evil.example", ""},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodOptions, "/program", nil)
+		req.Header.Set("Origin", tc.origin)
+		rec := httptest.NewRecorder()
+		routes.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != tc.want {
+			t.Errorf("origin %s: Access-Control-Allow-Origin = %q, want %q", tc.origin, got, tc.want)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	routes.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/swagger/index.html", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("GET /swagger/index.html with swagger disabled = %d, want 404", rec.Code)
+	}
 }
 
 func TestCORSPreflight(t *testing.T) {

@@ -9,7 +9,7 @@ SELECT * FROM sessions WHERE id = $1 AND user_id = $2;
 -- name: FinishSession :one
 UPDATE sessions
 SET finished_at = COALESCE(sqlc.narg('finished_at')::timestamptz, now())
-WHERE id = @id AND user_id = @user_id
+WHERE id = @id AND user_id = @user_id AND finished_at IS NULL
 RETURNING *;
 
 -- name: CreateSessionSet :one

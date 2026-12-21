@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"main/internal/db"
 
@@ -21,7 +22,7 @@ const (
 	accessTokenTTL   = time.Hour
 	refreshTokenTTL  = 7 * 24 * time.Hour
 	passwordHashCost = 12
-	minPasswordBytes = 8
+	minPasswordChars = 8
 	maxPasswordBytes = 72
 )
 
@@ -72,8 +73,10 @@ func (u *UserCreate) validate() error {
 		return ErrInvalidInput.New("first_name_required", "first_name is required")
 	case u.LastName == "":
 		return ErrInvalidInput.New("last_name_required", "last_name is required")
-	case len(u.Password) < minPasswordBytes:
-		return ErrInvalidInput.New("password_too_short", "password must have at least %d characters", minPasswordBytes)
+	case strings.TrimSpace(u.Password) == "":
+		return ErrInvalidInput.New("password_blank", "password must not be blank")
+	case utf8.RuneCountInString(u.Password) < minPasswordChars:
+		return ErrInvalidInput.New("password_too_short", "password must have at least %d characters", minPasswordChars)
 	case len(u.Password) > maxPasswordBytes:
 		return ErrInvalidInput.New("password_too_long", "password must have at most %d bytes", maxPasswordBytes)
 	}
@@ -109,6 +112,7 @@ func (s *Service) Register(ctx context.Context, in UserCreate) (User, error) {
 func (s *Service) Login(ctx context.Context, in UserLogin) (TokenPair, error) {
 	row, err := s.queries.GetUserByUsername(ctx, strings.TrimSpace(in.Username))
 	if errors.Is(err, pgx.ErrNoRows) {
+		bcrypt.CompareHashAndPassword(s.dummyHash, []byte(in.Password))
 		return TokenPair{}, s.invalidCredentials()
 	}
 	if err != nil {

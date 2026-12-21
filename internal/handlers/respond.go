@@ -20,6 +20,7 @@ var statusByKind = map[domain.Kind]int{
 	domain.ErrInvalidInput: http.StatusBadRequest,
 	domain.ErrConflict:     http.StatusConflict,
 	domain.ErrUnauthorized: http.StatusUnauthorized,
+	domain.ErrTooLarge:     http.StatusRequestEntityTooLarge,
 }
 
 type errorBody struct {
@@ -54,10 +55,20 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 func (h *Handler) decode(w http.ResponseWriter, r *http.Request, target any) error {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil && !errors.Is(err, io.EOF) {
-		return domain.ErrInvalidInput.New("invalid_json", "invalid JSON body: %v", err)
+	err := decoder.Decode(target)
+	if err == nil {
+		if _, trailing := decoder.Token(); !errors.Is(trailing, io.EOF) {
+			err = errors.New("unexpected data after the JSON object")
+		}
 	}
-	return nil
+	var tooLarge *http.MaxBytesError
+	switch {
+	case err == nil, errors.Is(err, io.EOF):
+		return nil
+	case errors.As(err, &tooLarge):
+		return domain.ErrTooLarge.New("body_too_large", "request body must have at most %d bytes", tooLarge.Limit)
+	}
+	return domain.ErrInvalidInput.New("invalid_json", "invalid JSON body: %v", err)
 }
 
 func (h *Handler) pathIDs(r *http.Request, names ...string) ([]int32, error) {

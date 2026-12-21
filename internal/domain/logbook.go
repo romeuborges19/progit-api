@@ -55,24 +55,31 @@ type SessionSet struct {
 }
 
 func (s *Service) StartSession(ctx context.Context, userID, workoutID int32, in SessionCreate) (Session, error) {
-	if _, err := s.queries.GetWorkout(ctx, db.GetWorkoutParams{ID: workoutID, AuthorID: userID}); err != nil {
-		return Session{}, s.translate(err)
-	}
-
-	row, err := s.queries.CreateSession(ctx, db.CreateSessionParams{
-		WorkoutID: &workoutID,
-		UserID:    userID,
-		StartedAt: in.StartedAt,
-		Notes:     in.Notes,
+	var session Session
+	err := s.inTx(ctx, func(q *db.Queries) error {
+		if _, err := q.LockWorkout(ctx, db.LockWorkoutParams{ID: workoutID, AuthorID: userID}); err != nil {
+			return err
+		}
+		row, err := q.CreateSession(ctx, db.CreateSessionParams{
+			WorkoutID: &workoutID,
+			UserID:    userID,
+			StartedAt: in.StartedAt,
+			Notes:     in.Notes,
+		})
+		session = Session(row)
+		return err
 	})
 	if err != nil {
 		return Session{}, s.translate(err)
 	}
-	return Session(row), nil
+	return session, nil
 }
 
 func (s *Service) FinishSession(ctx context.Context, userID, sessionID int32, in SessionFinish) (Session, error) {
 	row, err := s.queries.FinishSession(ctx, db.FinishSessionParams{ID: sessionID, UserID: userID, FinishedAt: in.FinishedAt})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Session{}, s.finishedOrMissing(ctx, userID, sessionID)
+	}
 	if err != nil {
 		return Session{}, s.translate(err)
 	}
@@ -80,46 +87,68 @@ func (s *Service) FinishSession(ctx context.Context, userID, sessionID int32, in
 }
 
 func (s *Service) LogSessionSet(ctx context.Context, userID, sessionID int32, in SessionSetCreate) (SessionSet, error) {
-	session, err := s.queries.GetSession(ctx, db.GetSessionParams{ID: sessionID, UserID: userID})
-	if err != nil {
-		return SessionSet{}, s.translate(err)
-	}
-	if in.WorkoutExerciseID != nil {
-		if err := s.checkPlannedExercise(ctx, *in.WorkoutExerciseID, session.WorkoutID); err != nil {
-			return SessionSet{}, err
+	var logged SessionSet
+	err := s.inTx(ctx, func(q *db.Queries) error {
+		session, err := q.GetSession(ctx, db.GetSessionParams{ID: sessionID, UserID: userID})
+		if err != nil {
+			return err
 		}
-	}
+		if session.FinishedAt != nil {
+			return s.sessionFinished()
+		}
+		if in.WorkoutExerciseID != nil {
+			if err := s.checkPlannedExercise(ctx, q, session.WorkoutID, in); err != nil {
+				return err
+			}
+		}
 
-	row, err := s.queries.CreateSessionSet(ctx, db.CreateSessionSetParams{
-		SessionID:         session.ID,
-		ExerciseID:        in.ExerciseID,
-		WorkoutExerciseID: in.WorkoutExerciseID,
-		ExerciseOrder:     in.ExerciseOrder,
-		SetNumber:         in.SetNumber,
-		Reps:              in.Reps,
-		Weight:            in.Weight,
-		RPE:               in.RPE,
-		RIR:               in.RIR,
-		Notes:             in.Notes,
+		row, err := q.CreateSessionSet(ctx, db.CreateSessionSetParams{
+			SessionID:         session.ID,
+			ExerciseID:        in.ExerciseID,
+			WorkoutExerciseID: in.WorkoutExerciseID,
+			ExerciseOrder:     in.ExerciseOrder,
+			SetNumber:         in.SetNumber,
+			Reps:              in.Reps,
+			Weight:            in.Weight,
+			RPE:               in.RPE,
+			RIR:               in.RIR,
+			Notes:             in.Notes,
+		})
+		logged = SessionSet(row)
+		return err
 	})
 	if err != nil {
 		return SessionSet{}, s.translate(err)
 	}
-	return SessionSet(row), nil
+	return logged, nil
 }
 
-func (s *Service) checkPlannedExercise(ctx context.Context, workoutExerciseID int32, workoutID *int32) error {
-	planned, err := s.queries.GetWorkoutExercise(ctx, workoutExerciseID)
+func (s *Service) checkPlannedExercise(ctx context.Context, q *db.Queries, workoutID *int32, in SessionSetCreate) error {
+	if workoutID == nil {
+		return s.workoutExerciseMismatch(*in.WorkoutExerciseID)
+	}
+	planned, err := q.GetWorkoutExerciseInWorkout(ctx, db.GetWorkoutExerciseInWorkoutParams{ID: *in.WorkoutExerciseID, WorkoutID: *workoutID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrInvalidInput.New("workout_exercise_not_found", "workout exercise %d not found", workoutExerciseID)
+		return s.workoutExerciseMismatch(*in.WorkoutExerciseID)
 	}
 	if err != nil {
-		return s.translate(err)
+		return err
 	}
-	if workoutID == nil || planned.WorkoutID != *workoutID {
-		return s.workoutExerciseMismatch(workoutExerciseID)
+	if planned.ExerciseID != in.ExerciseID {
+		return ErrInvalidInput.New("exercise_mismatch", "exercise %d does not match workout exercise %d", in.ExerciseID, planned.ID)
 	}
 	return nil
+}
+
+func (s *Service) finishedOrMissing(ctx context.Context, userID, sessionID int32) error {
+	if _, err := s.queries.GetSession(ctx, db.GetSessionParams{ID: sessionID, UserID: userID}); err != nil {
+		return s.translate(err)
+	}
+	return s.sessionFinished()
+}
+
+func (s *Service) sessionFinished() error {
+	return ErrConflict.New("session_finished", "session is already finished")
 }
 
 func (s *Service) workoutExerciseMismatch(workoutExerciseID int32) error {

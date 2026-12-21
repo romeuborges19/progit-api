@@ -26,6 +26,21 @@ func TestCreateExerciseLinksMuscles(t *testing.T) {
 	}
 }
 
+func TestCreateExerciseRejectsNameInAnyCase(t *testing.T) {
+	c := env.client(t)
+	c.call(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "Supino"}, http.StatusCreated, nil)
+
+	for _, name := range []string{"Supino", "supino", "  SUPINO  "} {
+		c.callError(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: name}, http.StatusConflict, "exercise_already_exists")
+	}
+
+	var exercises []domain.Exercise
+	c.call(http.MethodGet, "/exercise", nil, http.StatusOK, &exercises)
+	if len(exercises) != 1 || exercises[0].Name != "Supino" {
+		t.Fatalf("exercises = %+v, want only Supino", exercises)
+	}
+}
+
 func TestCreateExerciseWithUnknownMuscleRollsBack(t *testing.T) {
 	c := env.client(t)
 	c.call(http.MethodPost, "/muscle", domain.MuscleCreate{Name: "Peito"}, http.StatusCreated, nil)

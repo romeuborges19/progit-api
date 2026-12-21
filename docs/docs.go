@@ -146,6 +146,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "O nome é único sem diferenciar maiúsculas de minúsculas; um nome repetido devolve 409 com code \"exercise_already_exists\".",
                 "consumes": [
                     "application/json"
                 ],
@@ -284,7 +285,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/domain.Program"
+                                "$ref": "#/definitions/domain.ProgramSummary"
                             }
                         }
                     }
@@ -358,6 +359,75 @@ const docTemplate = `{
                         }
                     }
                 }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Renomear programa",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.NameUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Program"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Remove o programa com seus blocos, semanas, treinos e exercícios planejados. Sessões e séries registradas são mantidas, sem vínculo com o plano.",
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Remover programa",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
             }
         },
         "/program/{id}/training-block": {
@@ -400,6 +470,184 @@ const docTemplate = `{
                         "description": "Created",
                         "schema": {
                             "$ref": "#/definitions/domain.TrainingBlock"
+                        }
+                    }
+                }
+            }
+        },
+        "/program/{id}/training-block/order": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "\"ids\" lista todos os blocos do programa, cada um uma vez, na nova ordem.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Reordenar blocos",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.OrderUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/program/{id}/training-block/{training_block_id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Renomear bloco",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training block ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.NameUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingBlock"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Remove o bloco com suas semanas, treinos e exercícios planejados. Sessões e séries registradas são mantidas, sem vínculo com o plano.",
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Remover bloco",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training block ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/program/{id}/training-block/{training_block_id}/copy": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Copia o bloco com suas semanas, treinos e exercícios para um bloco novo no fim do mesmo programa. Devolve o bloco novo completo.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Replicar bloco",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training block ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingBlockCopy"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingBlockDetail"
                         }
                     }
                 }
@@ -453,6 +701,152 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/domain.TrainingWeek"
                         }
+                    }
+                }
+            }
+        },
+        "/program/{id}/training-block/{training_block_id}/week/order": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "\"ids\" lista todas as semanas do bloco, cada uma uma vez, na nova ordem.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Reordenar semanas",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training block ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.OrderUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }
+        },
+        "/program/{id}/training-block/{training_block_id}/week/{week_id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Renomear semana",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training block ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training week ID",
+                        "name": "week_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.NameUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingWeek"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Remove a semana com seus treinos e exercícios planejados. Sessões e séries registradas são mantidas, sem vínculo com o plano.",
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Remover semana",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training block ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training week ID",
+                        "name": "week_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
                     }
                 }
             }
@@ -524,6 +918,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
+                "description": "Cria o treino e, numa mesma transação, os exercícios planejados de \"exercises\" (opcional). Se algum exercício falhar, nada é criado.",
                 "consumes": [
                     "application/json"
                 ],
@@ -572,6 +967,60 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/domain.Workout"
                         }
+                    }
+                }
+            }
+        },
+        "/program/{id}/training-block/{training_block_id}/week/{week_id}/workout/order": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "\"ids\" lista todos os treinos da semana, cada um uma vez, na nova ordem.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Reordenar treinos",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "program ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training block ID",
+                        "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training week ID",
+                        "name": "week_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.OrderUpdate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
                     }
                 }
             }
@@ -879,6 +1328,25 @@ const docTemplate = `{
                 }
             }
         },
+        "domain.NameUpdate": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.OrderUpdate": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
         "domain.Program": {
             "type": "object",
             "properties": {
@@ -918,6 +1386,29 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/domain.TrainingBlockDetail"
                     }
+                }
+            }
+        },
+        "domain.ProgramSummary": {
+            "type": "object",
+            "properties": {
+                "author_id": {
+                    "type": "integer"
+                },
+                "block_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "week_count": {
+                    "type": "integer"
+                },
+                "workout_count": {
+                    "type": "integer"
                 }
             }
         },
@@ -1055,6 +1546,9 @@ const docTemplate = `{
         "domain.TrainingBlock": {
             "type": "object",
             "properties": {
+                "block_order": {
+                    "type": "integer"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -1063,6 +1557,14 @@ const docTemplate = `{
                 },
                 "program": {
                     "$ref": "#/definitions/domain.Program"
+                }
+            }
+        },
+        "domain.TrainingBlockCopy": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
                 }
             }
         },
@@ -1077,6 +1579,9 @@ const docTemplate = `{
         "domain.TrainingBlockDetail": {
             "type": "object",
             "properties": {
+                "block_order": {
+                    "type": "integer"
+                },
                 "id": {
                     "type": "integer"
                 },
@@ -1102,6 +1607,9 @@ const docTemplate = `{
                 },
                 "training_block": {
                     "$ref": "#/definitions/domain.TrainingBlock"
+                },
+                "week_order": {
+                    "type": "integer"
                 }
             }
         },
@@ -1135,6 +1643,9 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "week_order": {
+                    "type": "integer"
                 },
                 "workouts": {
                     "type": "array",
@@ -1192,6 +1703,12 @@ const docTemplate = `{
         "domain.Workout": {
             "type": "object",
             "properties": {
+                "exercises": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.WorkoutExerciseDetail"
+                    }
+                },
                 "focus": {
                     "type": "string"
                 },
@@ -1203,12 +1720,21 @@ const docTemplate = `{
                 },
                 "training_week": {
                     "$ref": "#/definitions/domain.TrainingWeek"
+                },
+                "workout_order": {
+                    "type": "integer"
                 }
             }
         },
         "domain.WorkoutCreate": {
             "type": "object",
             "properties": {
+                "exercises": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.WorkoutExerciseCreate"
+                    }
+                },
                 "focus": {
                     "type": "string"
                 },
@@ -1234,6 +1760,9 @@ const docTemplate = `{
                 },
                 "name": {
                     "type": "string"
+                },
+                "workout_order": {
+                    "type": "integer"
                 }
             }
         },

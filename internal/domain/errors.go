@@ -16,6 +16,7 @@ const (
 	ErrInvalidInput Kind = "invalid input"
 	ErrConflict     Kind = "conflict"
 	ErrUnauthorized Kind = "unauthorized"
+	ErrTooLarge     Kind = "too large"
 )
 
 func (k Kind) Error() string {
@@ -52,13 +53,15 @@ func (s *Service) translate(err error) error {
 
 	switch pgErr.Code {
 	case pgerrcode.ForeignKeyViolation:
-		return ErrInvalidInput.New("invalid_reference", "%s", pgErr.Detail)
+		return ErrInvalidInput.New("invalid_reference", "a referenced resource does not exist")
 	case pgerrcode.CheckViolation:
-		return ErrInvalidInput.New("check_violation", "violates %s", pgErr.ConstraintName)
+		return ErrInvalidInput.New("check_violation", "a value is outside the allowed range")
 	case pgerrcode.NumericValueOutOfRange:
-		return ErrInvalidInput.New("value_out_of_range", "%s", pgErr.Message)
+		return ErrInvalidInput.New("value_out_of_range", "a numeric value is too large")
+	case pgerrcode.StringDataRightTruncationDataException:
+		return ErrInvalidInput.New("value_too_long", "a text value is too long")
 	case pgerrcode.UniqueViolation:
-		return ErrConflict.New("already_exists", "%s", pgErr.Detail)
+		return ErrConflict.New("already_exists", "resource already exists")
 	}
 	return err
 }

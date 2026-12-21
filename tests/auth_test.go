@@ -30,6 +30,9 @@ func TestRegister(t *testing.T) {
 		{"blank last name", domain.UserCreate{Username: "carol", FirstName: "C", Password: testPassword}, http.StatusBadRequest, "last_name_required"},
 		{"short password", domain.UserCreate{Username: "carol", FirstName: "C", LastName: "B", Password: "short"}, http.StatusBadRequest, "password_too_short"},
 		{"long password", domain.UserCreate{Username: "carol", FirstName: "C", LastName: "B", Password: strings.Repeat("x", 73)}, http.StatusBadRequest, "password_too_long"},
+		{"blank password", domain.UserCreate{Username: "carol", FirstName: "C", LastName: "B", Password: strings.Repeat(" ", 8)}, http.StatusBadRequest, "password_blank"},
+		{"short multibyte password", domain.UserCreate{Username: "carol", FirstName: "C", LastName: "B", Password: "çççç"}, http.StatusBadRequest, "password_too_short"},
+		{"first name too long", domain.UserCreate{Username: "carol", FirstName: strings.Repeat("a", 101), LastName: "B", Password: testPassword}, http.StatusBadRequest, "value_too_long"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

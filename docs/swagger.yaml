@@ -31,6 +31,18 @@ definitions:
       name:
         type: string
     type: object
+  domain.NameUpdate:
+    properties:
+      name:
+        type: string
+    type: object
+  domain.OrderUpdate:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+    type: object
   domain.Program:
     properties:
       author_id:
@@ -57,6 +69,21 @@ definitions:
         items:
           $ref: '#/definitions/domain.TrainingBlockDetail'
         type: array
+    type: object
+  domain.ProgramSummary:
+    properties:
+      author_id:
+        type: integer
+      block_count:
+        type: integer
+      id:
+        type: integer
+      name:
+        type: string
+      week_count:
+        type: integer
+      workout_count:
+        type: integer
     type: object
   domain.Session:
     properties:
@@ -145,12 +172,19 @@ definitions:
     type: object
   domain.TrainingBlock:
     properties:
+      block_order:
+        type: integer
       id:
         type: integer
       name:
         type: string
       program:
         $ref: '#/definitions/domain.Program'
+    type: object
+  domain.TrainingBlockCopy:
+    properties:
+      name:
+        type: string
     type: object
   domain.TrainingBlockCreate:
     properties:
@@ -159,6 +193,8 @@ definitions:
     type: object
   domain.TrainingBlockDetail:
     properties:
+      block_order:
+        type: integer
       id:
         type: integer
       name:
@@ -176,6 +212,8 @@ definitions:
         type: string
       training_block:
         $ref: '#/definitions/domain.TrainingBlock'
+      week_order:
+        type: integer
     type: object
   domain.TrainingWeekCopy:
     properties:
@@ -197,6 +235,8 @@ definitions:
         type: integer
       name:
         type: string
+      week_order:
+        type: integer
       workouts:
         items:
           $ref: '#/definitions/domain.WorkoutDetail'
@@ -233,6 +273,10 @@ definitions:
     type: object
   domain.Workout:
     properties:
+      exercises:
+        items:
+          $ref: '#/definitions/domain.WorkoutExerciseDetail'
+        type: array
       focus:
         type: string
       id:
@@ -241,9 +285,15 @@ definitions:
         type: string
       training_week:
         $ref: '#/definitions/domain.TrainingWeek'
+      workout_order:
+        type: integer
     type: object
   domain.WorkoutCreate:
     properties:
+      exercises:
+        items:
+          $ref: '#/definitions/domain.WorkoutExerciseCreate'
+        type: array
       focus:
         type: string
       name:
@@ -261,6 +311,8 @@ definitions:
         type: integer
       name:
         type: string
+      workout_order:
+        type: integer
     type: object
   domain.WorkoutExercise:
     properties:
@@ -441,6 +493,8 @@ paths:
     post:
       consumes:
       - application/json
+      description: O nome é único sem diferenciar maiúsculas de minúsculas; um nome
+        repetido devolve 409 com code "exercise_already_exists".
       parameters:
       - description: input
         in: body
@@ -521,7 +575,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/domain.Program'
+              $ref: '#/definitions/domain.ProgramSummary'
             type: array
       security:
       - BearerAuth: []
@@ -551,6 +605,23 @@ paths:
       tags:
       - Programa
   /program/{id}:
+    delete:
+      description: Remove o programa com seus blocos, semanas, treinos e exercícios
+        planejados. Sessões e séries registradas são mantidas, sem vínculo com o plano.
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Remover programa
+      tags:
+      - Programa
     get:
       parameters:
       - description: program ID
@@ -568,6 +639,33 @@ paths:
       security:
       - BearerAuth: []
       summary: Detalhar programa
+      tags:
+      - Programa
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.NameUpdate'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Program'
+      security:
+      - BearerAuth: []
+      summary: Renomear programa
       tags:
       - Programa
   /program/{id}/training-block:
@@ -596,6 +694,96 @@ paths:
       security:
       - BearerAuth: []
       summary: Criar bloco
+      tags:
+      - Programa
+  /program/{id}/training-block/{training_block_id}:
+    delete:
+      description: Remove o bloco com suas semanas, treinos e exercícios planejados.
+        Sessões e séries registradas são mantidas, sem vínculo com o plano.
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training block ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Remover bloco
+      tags:
+      - Programa
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training block ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.NameUpdate'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.TrainingBlock'
+      security:
+      - BearerAuth: []
+      summary: Renomear bloco
+      tags:
+      - Programa
+  /program/{id}/training-block/{training_block_id}/copy:
+    post:
+      consumes:
+      - application/json
+      description: Copia o bloco com suas semanas, treinos e exercícios para um bloco
+        novo no fim do mesmo programa. Devolve o bloco novo completo.
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training block ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.TrainingBlockCopy'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.TrainingBlockDetail'
+      security:
+      - BearerAuth: []
+      summary: Replicar bloco
       tags:
       - Programa
   /program/{id}/training-block/{training_block_id}/week:
@@ -629,6 +817,71 @@ paths:
       security:
       - BearerAuth: []
       summary: Criar semana
+      tags:
+      - Programa
+  /program/{id}/training-block/{training_block_id}/week/{week_id}:
+    delete:
+      description: Remove a semana com seus treinos e exercícios planejados. Sessões
+        e séries registradas são mantidas, sem vínculo com o plano.
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training block ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: training week ID
+        in: path
+        name: week_id
+        required: true
+        type: integer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Remover semana
+      tags:
+      - Programa
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training block ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: training week ID
+        in: path
+        name: week_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.NameUpdate'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.TrainingWeek'
+      security:
+      - BearerAuth: []
+      summary: Renomear semana
       tags:
       - Programa
   /program/{id}/training-block/{training_block_id}/week/{week_id}/copy:
@@ -676,6 +929,8 @@ paths:
     post:
       consumes:
       - application/json
+      description: Cria o treino e, numa mesma transação, os exercícios planejados
+        de "exercises" (opcional). Se algum exercício falhar, nada é criado.
       parameters:
       - description: program ID
         in: path
@@ -708,6 +963,99 @@ paths:
       security:
       - BearerAuth: []
       summary: Criar treino
+      tags:
+      - Programa
+  /program/{id}/training-block/{training_block_id}/week/{week_id}/workout/order:
+    put:
+      consumes:
+      - application/json
+      description: '"ids" lista todos os treinos da semana, cada um uma vez, na nova
+        ordem.'
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training block ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: training week ID
+        in: path
+        name: week_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.OrderUpdate'
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Reordenar treinos
+      tags:
+      - Programa
+  /program/{id}/training-block/{training_block_id}/week/order:
+    put:
+      consumes:
+      - application/json
+      description: '"ids" lista todas as semanas do bloco, cada uma uma vez, na nova
+        ordem.'
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: training block ID
+        in: path
+        name: training_block_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.OrderUpdate'
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Reordenar semanas
+      tags:
+      - Programa
+  /program/{id}/training-block/order:
+    put:
+      consumes:
+      - application/json
+      description: '"ids" lista todos os blocos do programa, cada um uma vez, na nova
+        ordem.'
+      parameters:
+      - description: program ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.OrderUpdate'
+      responses:
+        "204":
+          description: No Content
+      security:
+      - BearerAuth: []
+      summary: Reordenar blocos
       tags:
       - Programa
   /session/{session_id}/finish:

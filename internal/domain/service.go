@@ -8,16 +8,22 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type Service struct {
 	pool      *pgxpool.Pool
 	queries   *db.Queries
 	jwtSecret []byte
+	dummyHash []byte
 }
 
-func NewService(pool *pgxpool.Pool, jwtSecret []byte) *Service {
-	return &Service{pool: pool, queries: db.New(pool), jwtSecret: jwtSecret}
+func NewService(pool *pgxpool.Pool, jwtSecret []byte) (*Service, error) {
+	dummyHash, err := bcrypt.GenerateFromPassword([]byte("dummy password for unknown users"), passwordHashCost)
+	if err != nil {
+		return nil, err
+	}
+	return &Service{pool: pool, queries: db.New(pool), jwtSecret: jwtSecret, dummyHash: dummyHash}, nil
 }
 
 func (s *Service) inTx(ctx context.Context, fn func(q *db.Queries) error) error {
@@ -34,9 +40,19 @@ func (s *Service) inTxWith(ctx context.Context, opts pgx.TxOptions, fn func(q *d
 	})
 }
 
-func (s *Service) requireName(name string) error {
-	if strings.TrimSpace(name) == "" {
+func (s *Service) requireName(name *string) error {
+	*name = strings.TrimSpace(*name)
+	if *name == "" {
 		return ErrInvalidInput.New("name_required", "name is required")
 	}
 	return nil
+}
+
+type childrenByParent[V any] map[int32][]V
+
+func (c childrenByParent[V]) of(parentID int32) []V {
+	if children := c[parentID]; children != nil {
+		return children
+	}
+	return []V{}
 }

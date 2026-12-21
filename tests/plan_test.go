@@ -2,6 +2,7 @@ package tests
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -83,6 +84,99 @@ func TestProgramDetail(t *testing.T) {
 	c.callError(http.MethodGet, "/program/999", nil, http.StatusNotFound, "not_found")
 	c.callError(http.MethodGet, "/program/abc", nil, http.StatusBadRequest, "invalid_path_id")
 	env.signedUp(t, "bob").callError(http.MethodGet, "/program/1", nil, http.StatusNotFound, "not_found")
+}
+
+func TestListProgramsCountsChildren(t *testing.T) {
+	c := env.client(t)
+	c.seedPlan()
+	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", domain.WorkoutCreate{Name: "B"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program/1/training-block/1/week", domain.TrainingWeekCreate{Name: "S2"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program/1/training-block", domain.TrainingBlockCreate{Name: "B2"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program", domain.ProgramCreate{Name: "Vazio"}, http.StatusCreated, nil)
+	env.signedUp(t, "bob").call(http.MethodPost, "/program", domain.ProgramCreate{Name: "Outro"}, http.StatusCreated, nil)
+
+	var programs []domain.ProgramSummary
+	resp := c.call(http.MethodGet, "/program", nil, http.StatusOK, &programs)
+	want := []domain.ProgramSummary{
+		{Program: domain.Program{ID: 1, Name: "P1", AuthorID: 1}, BlockCount: 2, WeekCount: 2, WorkoutCount: 2},
+		{Program: domain.Program{ID: 2, Name: "Vazio", AuthorID: 1}},
+	}
+	if !slices.Equal(programs, want) {
+		t.Fatalf("programs = %+v, want %+v", programs, want)
+	}
+	if !strings.Contains(string(resp.body), `"workout_count": 0`) {
+		t.Errorf("empty program must report zero counts: %s", resp.body)
+	}
+}
+
+func TestCreateWorkoutWithExercises(t *testing.T) {
+	c := env.client(t)
+	f := c.seedPlan()
+	var row domain.Exercise
+	c.call(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "Remada"}, http.StatusCreated, &row)
+	rpe := 8.0
+
+	var workout domain.Workout
+	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", domain.WorkoutCreate{
+		Name:  " B ",
+		Focus: "Pull",
+		Exercises: []domain.WorkoutExerciseCreate{
+			{ExerciseID: row.ID, ExerciseOrder: 2, Sets: 3, Reps: 10},
+			{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 4, Reps: 8, RPE: &rpe},
+		},
+	}, http.StatusCreated, &workout)
+	if workout.Name != "B" || workout.Focus != "Pull" || workout.TrainingWeek.ID != f.week.ID ||
+		workout.TrainingWeek.TrainingBlock.Program.ID != f.program.ID {
+		t.Fatalf("workout = %+v", workout)
+	}
+	exercises := workout.Exercises
+	if len(exercises) != 2 || exercises[0].ExerciseOrder != 1 || exercises[0].Exercise.Name != "Supino" ||
+		exercises[0].RPE == nil || *exercises[0].RPE != 8 || exercises[1].Exercise.ID != row.ID || exercises[1].Sets != 3 {
+		t.Fatalf("exercises = %+v", exercises)
+	}
+
+	var detail domain.ProgramDetail
+	c.call(http.MethodGet, "/program/1", nil, http.StatusOK, &detail)
+	if got := detail.TrainingBlocks[0].TrainingWeeks[0].Workouts[1].Exercises; len(got) != 2 || got[0].ID != exercises[0].ID {
+		t.Fatalf("stored exercises = %+v, want %+v", got, exercises)
+	}
+
+	for _, body := range []string{`{"name":"C"}`, `{"name":"D","exercises":[]}`} {
+		resp := c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", body, http.StatusCreated, nil)
+		if !strings.Contains(string(resp.body), `"exercises": []`) {
+			t.Errorf("%s: exercises must be an empty JSON array: %s", body, resp.body)
+		}
+	}
+}
+
+func TestCreateWorkoutWithInvalidExercisesRollsBack(t *testing.T) {
+	c := env.client(t)
+	f := c.seedPlan()
+	path := "/program/1/training-block/1/week/1/workout"
+	valid := domain.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 3, Reps: 5}
+	cases := []struct {
+		name string
+		body domain.WorkoutCreate
+		want int
+		code string
+	}{
+		{"blank name", domain.WorkoutCreate{Name: " ", Exercises: []domain.WorkoutExerciseCreate{valid}}, http.StatusBadRequest, "name_required"},
+		{"duplicate order", domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid, valid}}, http.StatusBadRequest, "duplicate_exercise_order"},
+		{"unknown exercise", domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid, {ExerciseID: 999, ExerciseOrder: 2, Sets: 3, Reps: 5}}}, http.StatusBadRequest, "invalid_reference"},
+		{"zero sets", domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid, {ExerciseID: f.exercise.ID, ExerciseOrder: 2, Reps: 5}}}, http.StatusBadRequest, "check_violation"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c.callError(http.MethodPost, path, tc.body, tc.want, tc.code)
+		})
+	}
+	env.signedUp(t, "bob").callError(http.MethodPost, path, domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid}}, http.StatusNotFound, "not_found")
+
+	var detail domain.ProgramDetail
+	c.call(http.MethodGet, "/program/1", nil, http.StatusOK, &detail)
+	if workouts := detail.TrainingBlocks[0].TrainingWeeks[0].Workouts; len(workouts) != 1 || len(workouts[0].Exercises) != 0 {
+		t.Fatalf("rejected requests left %+v", workouts)
+	}
 }
 
 func TestWorkoutExercises(t *testing.T) {

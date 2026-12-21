@@ -1,15 +1,40 @@
 definitions:
-  domain.ExerciseCreate:
+  domain.Exercise:
     properties:
+      id:
+        type: integer
+      muscles:
+        items:
+          $ref: '#/definitions/domain.Muscle'
+        type: array
       name:
         type: string
-      targetedMuscles:
+    type: object
+  domain.ExerciseCreate:
+    properties:
+      muscle_ids:
         items:
           type: integer
         type: array
+      name:
+        type: string
+    type: object
+  domain.Muscle:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
     type: object
   domain.MuscleCreate:
     properties:
+      name:
+        type: string
+    type: object
+  domain.Program:
+    properties:
+      id:
+        type: integer
       name:
         type: string
     type: object
@@ -18,15 +43,115 @@ definitions:
       name:
         type: string
     type: object
+  domain.Session:
+    properties:
+      finished_at:
+        type: string
+      id:
+        type: integer
+      notes:
+        type: string
+      started_at:
+        type: string
+      workout_id:
+        type: integer
+    type: object
+  domain.SessionCreate:
+    properties:
+      notes:
+        type: string
+      started_at:
+        type: string
+    type: object
+  domain.SessionFinish:
+    properties:
+      finished_at:
+        type: string
+    type: object
+  domain.SessionSet:
+    properties:
+      exercise_id:
+        type: integer
+      exercise_order:
+        type: integer
+      id:
+        type: integer
+      notes:
+        type: string
+      reps:
+        type: integer
+      rir:
+        type: number
+      rpe:
+        type: number
+      session_id:
+        type: integer
+      set_number:
+        type: integer
+      weight:
+        type: number
+      workout_set_id:
+        type: integer
+    type: object
+  domain.SessionSetCreate:
+    properties:
+      exercise_id:
+        type: integer
+      exercise_order:
+        type: integer
+      notes:
+        type: string
+      reps:
+        type: integer
+      rir:
+        type: number
+      rpe:
+        type: number
+      set_number:
+        type: integer
+      weight:
+        type: number
+      workout_set_id:
+        type: integer
+    type: object
+  domain.TrainingBlock:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      program:
+        $ref: '#/definitions/domain.Program'
+    type: object
   domain.TrainingBlockCreate:
     properties:
       name:
         type: string
     type: object
+  domain.TrainingWeek:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+      training_block:
+        $ref: '#/definitions/domain.TrainingBlock'
+    type: object
   domain.TrainingWeekCreate:
     properties:
       name:
         type: string
+    type: object
+  domain.Workout:
+    properties:
+      focus:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      training_week:
+        $ref: '#/definitions/domain.TrainingWeek'
     type: object
   domain.WorkoutCreate:
     properties:
@@ -34,6 +159,44 @@ definitions:
         type: string
       name:
         type: string
+    type: object
+  domain.WorkoutSet:
+    properties:
+      exercise_id:
+        type: integer
+      exercise_order:
+        type: integer
+      id:
+        type: integer
+      reps:
+        type: integer
+      rir:
+        type: number
+      rpe:
+        type: number
+      set_number:
+        type: integer
+      weight:
+        type: number
+      workout_id:
+        type: integer
+    type: object
+  domain.WorkoutSetCreate:
+    properties:
+      exercise_id:
+        type: integer
+      exercise_order:
+        type: integer
+      reps:
+        type: integer
+      rir:
+        type: number
+      rpe:
+        type: number
+      set_number:
+        type: integer
+      weight:
+        type: number
     type: object
 externalDocs:
   description: OpenAPI
@@ -47,14 +210,18 @@ info:
 paths:
   /exercise:
     get:
-      consumes:
-      - application/json
       produces:
       - application/json
-      responses: {}
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.Exercise'
+            type: array
       summary: Listar exercícios
       tags:
-      - Exercício
+      - Catálogo
     post:
       consumes:
       - application/json
@@ -67,20 +234,28 @@ paths:
           $ref: '#/definitions/domain.ExerciseCreate'
       produces:
       - application/json
-      responses: {}
-      summary: Criar novo exercício
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Exercise'
+      summary: Criar exercício
       tags:
-      - Exercício
+      - Catálogo
   /muscle:
     get:
-      consumes:
-      - application/json
       produces:
       - application/json
-      responses: {}
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.Muscle'
+            type: array
       summary: Listar músculos
       tags:
-      - Músculo
+      - Catálogo
     post:
       consumes:
       - application/json
@@ -93,11 +268,28 @@ paths:
           $ref: '#/definitions/domain.MuscleCreate'
       produces:
       - application/json
-      responses: {}
-      summary: Criar novo músculo
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Muscle'
+      summary: Criar músculo
       tags:
-      - Músculo
+      - Catálogo
   /program:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.Program'
+            type: array
+      summary: Listar programas
+      tags:
+      - Programa
     post:
       consumes:
       - application/json
@@ -110,8 +302,12 @@ paths:
           $ref: '#/definitions/domain.ProgramCreate'
       produces:
       - application/json
-      responses: {}
-      summary: Criar novo programa
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Program'
+      summary: Criar programa
       tags:
       - Programa
   /program/{id}/training-block:
@@ -132,8 +328,12 @@ paths:
           $ref: '#/definitions/domain.TrainingBlockCreate'
       produces:
       - application/json
-      responses: {}
-      summary: Criar novo bloco
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.TrainingBlock'
+      summary: Criar bloco
       tags:
       - Programa
   /program/{id}/training-block/{training_block_id}/week:
@@ -146,7 +346,7 @@ paths:
         name: id
         required: true
         type: integer
-      - description: training week ID
+      - description: training block ID
         in: path
         name: training_block_id
         required: true
@@ -159,8 +359,12 @@ paths:
           $ref: '#/definitions/domain.TrainingWeekCreate'
       produces:
       - application/json
-      responses: {}
-      summary: Criar nova semana
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.TrainingWeek'
+      summary: Criar semana
       tags:
       - Programa
   /program/{id}/training-block/{training_block_id}/week/{week_id}/workout:
@@ -173,9 +377,14 @@ paths:
         name: id
         required: true
         type: integer
-      - description: training week ID
+      - description: training block ID
         in: path
         name: training_block_id
+        required: true
+        type: integer
+      - description: training week ID
+        in: path
+        name: week_id
         required: true
         type: integer
       - description: input
@@ -186,11 +395,116 @@ paths:
           $ref: '#/definitions/domain.WorkoutCreate'
       produces:
       - application/json
-      responses: {}
-      summary: Criar novo treino
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Workout'
+      summary: Criar treino
       tags:
       - Programa
-securityDefinitions:
-  BasicAuth:
-    type: basic
+  /session/{session_id}/finish:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: session ID
+        in: path
+        name: session_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.SessionFinish'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/domain.Session'
+      summary: Finalizar sessão
+      tags:
+      - Logbook
+  /session/{session_id}/set:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: session ID
+        in: path
+        name: session_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.SessionSetCreate'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.SessionSet'
+      summary: Registrar série executada
+      tags:
+      - Logbook
+  /workout/{workout_id}/session:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: workout ID
+        in: path
+        name: workout_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.SessionCreate'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.Session'
+      summary: Iniciar sessão de treino
+      tags:
+      - Logbook
+  /workout/{workout_id}/set:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: workout ID
+        in: path
+        name: workout_id
+        required: true
+        type: integer
+      - description: input
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/domain.WorkoutSetCreate'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/domain.WorkoutSet'
+      summary: Adicionar série planejada ao treino
+      tags:
+      - Programa
 swagger: "2.0"

@@ -1,59 +1,55 @@
 package handlers
 
 import (
-	"errors"
-	"fmt"
-	"log"
-	"main/internal"
 	"net/http"
-	"strconv"
+
+	"main/internal/domain"
 
 	"github.com/gorilla/mux"
-	"gorm.io/gorm"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
 )
 
 type Handler struct {
-	service *internal.Service
+	service *domain.Service
 }
 
-func NewHandler(db *gorm.DB) Handler {
-	service := internal.NewService(db)
-	return Handler{service: &service}
+func New(service *domain.Service) *Handler {
+	return &Handler{service: service}
 }
 
-func (h Handler) Register(m *mux.Router) {
-	m.HandleFunc("/program", h.createNewProgram).Methods("POST")
-	m.HandleFunc("/program", h.listPrograms).Methods("GET")
+func (h *Handler) Routes() http.Handler {
+	r := mux.NewRouter()
 
-	m.HandleFunc("/program/{id}/training-block", h.createTrainingBlock).Methods("POST")
-	m.HandleFunc("/program/{id}/training-block/{training_block_id}/week", h.createTrainingWeek).Methods("POST")
-	m.HandleFunc("/program/{id}/training-block/{training_block_id}/week/{week_id}/workout", h.createWorkout).Methods("POST")
+	r.HandleFunc("/program", h.listPrograms).Methods(http.MethodGet)
+	r.HandleFunc("/program", h.createProgram).Methods(http.MethodPost)
+	r.HandleFunc("/program/{id}/training-block", h.createTrainingBlock).Methods(http.MethodPost)
+	r.HandleFunc("/program/{id}/training-block/{training_block_id}/week", h.createTrainingWeek).Methods(http.MethodPost)
+	r.HandleFunc("/program/{id}/training-block/{training_block_id}/week/{week_id}/workout", h.createWorkout).Methods(http.MethodPost)
+	r.HandleFunc("/workout/{workout_id}/set", h.createWorkoutSet).Methods(http.MethodPost)
 
-	m.HandleFunc("/workout/{workout_id}/exercise", h.addExerciseToWorkout).Methods("POST")
+	r.HandleFunc("/exercise", h.listExercises).Methods(http.MethodGet)
+	r.HandleFunc("/exercise", h.createExercise).Methods(http.MethodPost)
+	r.HandleFunc("/muscle", h.listMuscles).Methods(http.MethodGet)
+	r.HandleFunc("/muscle", h.createMuscle).Methods(http.MethodPost)
 
-	m.HandleFunc("/exercise", h.listExercises).Methods("GET")
-	m.HandleFunc("/exercise", h.createExercise).Methods("POST")
+	r.HandleFunc("/workout/{workout_id}/session", h.startSession).Methods(http.MethodPost)
+	r.HandleFunc("/session/{session_id}/set", h.logSessionSet).Methods(http.MethodPost)
+	r.HandleFunc("/session/{session_id}/finish", h.finishSession).Methods(http.MethodPost)
 
-	m.HandleFunc("/muscle", h.listMuscles).Methods("GET")
-	m.HandleFunc("/muscle", h.createMuscle).Methods("POST")
+	r.PathPrefix("/swagger/").Handler(httpSwagger.WrapHandler)
+
+	return h.cors(r)
 }
 
-func (h Handler) pathID(r *http.Request, name string) (uint, error) {
-	id, err := strconv.ParseUint(mux.Vars(r)[name], 10, 31)
-	if err != nil {
-		return 0, fmt.Errorf("%w: invalid %s", internal.ErrInvalidInput, name)
-	}
-	return uint(id), nil
-}
-
-func (h Handler) respondError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, internal.ErrNotFound):
-		internal.NotFoundResponse(w)
-	case errors.Is(err, internal.ErrInvalidInput):
-		internal.BadRequestResponse(w, err.Error())
-	default:
-		log.Println(err)
-		internal.InternalErrorResponse(w)
-	}
+func (h *Handler) cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

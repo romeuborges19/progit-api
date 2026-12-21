@@ -1,10 +1,21 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
 	"log"
+	"net/http"
+	"os"
+	"time"
+
 	_ "main/docs"
 	"main/internal/db"
-	"main/server"
+	"main/internal/domain"
+	"main/internal/handlers"
+
+	"github.com/joho/godotenv"
 )
 
 // @title           Periodization API
@@ -13,15 +24,35 @@ import (
 
 // @host      localhost:8082
 
-// @securityDefinitions.basic  BasicAuth
-
 // @externalDocs.description  OpenAPI
 // @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
-	conn, err := db.GetConn()
-	if err != nil {
-		log.Fatal(err)
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Fatal("loading .env: ", err)
 	}
-	s := server.NewServer(":8082", conn)
-	log.Fatal(s.Setup())
+
+	dsn := fmt.Sprintf(
+		"host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+		os.Getenv("DB_HOST"),
+		os.Getenv("DB_USER"),
+		os.Getenv("DB_PASSWORD"),
+		os.Getenv("DB_NAME"),
+		os.Getenv("DB_PORT"),
+	)
+	pool, err := db.Connect(context.Background(), dsn)
+	if err != nil {
+		log.Fatal("connecting to database: ", err)
+	}
+	defer pool.Close()
+
+	server := &http.Server{
+		Addr:              ":8082",
+		Handler:           handlers.New(domain.NewService(pool)).Routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	log.Println("Server listening at", server.Addr)
+	log.Fatal(server.ListenAndServe())
 }

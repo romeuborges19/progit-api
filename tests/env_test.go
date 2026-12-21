@@ -1,0 +1,169 @@
+package tests
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	"main/internal/db"
+	"main/internal/domain"
+	"main/internal/handlers"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+)
+
+type testEnv struct {
+	dsn    string
+	pool   *pgxpool.Pool
+	server *httptest.Server
+}
+
+var env testEnv
+
+func TestMain(m *testing.M) {
+	env.dsn = os.Getenv("TEST_DATABASE_URL")
+	if env.dsn == "" {
+		fmt.Println("TEST_DATABASE_URL not set: skipping contract tests (run scripts/test.sh)")
+		os.Exit(0)
+	}
+	if err := env.setup(); err != nil {
+		fmt.Println("setup:", err)
+		os.Exit(1)
+	}
+	code := m.Run()
+	env.server.Close()
+	env.pool.Close()
+	os.Exit(code)
+}
+
+func (e *testEnv) setup() error {
+	ctx := context.Background()
+	pool, err := db.Connect(ctx, e.dsn)
+	if err != nil {
+		return err
+	}
+	e.pool = pool
+
+	var name string
+	if err := pool.QueryRow(ctx, "SELECT current_database()").Scan(&name); err != nil {
+		return err
+	}
+	if !strings.HasSuffix(name, "_test") {
+		return fmt.Errorf("refusing to truncate database %q: its name must end with _test", name)
+	}
+
+	if err := e.migrate(ctx); err != nil {
+		return err
+	}
+	e.server = httptest.NewServer(handlers.New(domain.NewService(pool)).Routes())
+	return nil
+}
+
+func (e *testEnv) migrate(ctx context.Context) error {
+	sqlDB, err := sql.Open("pgx", e.dsn)
+	if err != nil {
+		return err
+	}
+	defer sqlDB.Close()
+
+	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, os.DirFS("../migrations"))
+	if err != nil {
+		return err
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		return fmt.Errorf("migrating up: %w", err)
+	}
+	if _, err := provider.DownTo(ctx, 0); err != nil {
+		return fmt.Errorf("migrating down: %w", err)
+	}
+	if _, err := provider.Up(ctx); err != nil {
+		return fmt.Errorf("migrating up again: %w", err)
+	}
+	return nil
+}
+
+func (e *testEnv) client(t *testing.T) apiClient {
+	t.Helper()
+	_, err := e.pool.Exec(context.Background(), `
+		TRUNCATE programs, training_blocks, training_weeks, workouts, workout_sets,
+		         sessions, session_sets, exercises, muscles, exercise_muscles
+		RESTART IDENTITY CASCADE`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return apiClient{t: t, baseURL: e.server.URL}
+}
+
+type apiClient struct {
+	t       *testing.T
+	baseURL string
+}
+
+type apiResponse struct {
+	header http.Header
+	body   []byte
+}
+
+func (c apiClient) call(method, path string, body any, wantStatus int, out any) apiResponse {
+	c.t.Helper()
+	req, err := http.NewRequest(method, c.baseURL+path, c.encode(body))
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if resp.StatusCode != wantStatus {
+		c.t.Fatalf("%s %s: status %d, want %d; body: %s", method, path, resp.StatusCode, wantStatus, data)
+	}
+	if out != nil {
+		if err := json.Unmarshal(data, out); err != nil {
+			c.t.Fatalf("%s %s: decoding %s: %v", method, path, data, err)
+		}
+	}
+	return apiResponse{header: resp.Header, body: data}
+}
+
+func (c apiClient) encode(body any) io.Reader {
+	c.t.Helper()
+	switch b := body.(type) {
+	case nil:
+		return nil
+	case string:
+		return strings.NewReader(b)
+	default:
+		data, err := json.Marshal(b)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		return bytes.NewReader(data)
+	}
+}
+
+func (c apiClient) errorMessage(resp apiResponse) string {
+	c.t.Helper()
+	var body struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(resp.body, &body); err != nil {
+		c.t.Fatalf("decoding error body %s: %v", resp.body, err)
+	}
+	return body.Error
+}

@@ -17,17 +17,24 @@ const docTemplate = `{
     "paths": {
         "/exercise": {
             "get": {
-                "consumes": [
-                    "application/json"
-                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "Exercício"
+                    "Catálogo"
                 ],
                 "summary": "Listar exercícios",
-                "responses": {}
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.Exercise"
+                            }
+                        }
+                    }
+                }
             },
             "post": {
                 "consumes": [
@@ -37,9 +44,9 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Exercício"
+                    "Catálogo"
                 ],
-                "summary": "Criar novo exercício",
+                "summary": "Criar exercício",
                 "parameters": [
                     {
                         "description": "input",
@@ -51,22 +58,36 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Exercise"
+                        }
+                    }
+                }
             }
         },
         "/muscle": {
             "get": {
-                "consumes": [
-                    "application/json"
-                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "Músculo"
+                    "Catálogo"
                 ],
                 "summary": "Listar músculos",
-                "responses": {}
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.Muscle"
+                            }
+                        }
+                    }
+                }
             },
             "post": {
                 "consumes": [
@@ -76,9 +97,9 @@ const docTemplate = `{
                     "application/json"
                 ],
                 "tags": [
-                    "Músculo"
+                    "Catálogo"
                 ],
-                "summary": "Criar novo músculo",
+                "summary": "Criar músculo",
                 "parameters": [
                     {
                         "description": "input",
@@ -90,10 +111,37 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Muscle"
+                        }
+                    }
+                }
             }
         },
         "/program": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Listar programas",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/domain.Program"
+                            }
+                        }
+                    }
+                }
+            },
             "post": {
                 "consumes": [
                     "application/json"
@@ -104,7 +152,7 @@ const docTemplate = `{
                 "tags": [
                     "Programa"
                 ],
-                "summary": "Criar novo programa",
+                "summary": "Criar programa",
                 "parameters": [
                     {
                         "description": "input",
@@ -116,7 +164,14 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Program"
+                        }
+                    }
+                }
             }
         },
         "/program/{id}/training-block": {
@@ -130,7 +185,7 @@ const docTemplate = `{
                 "tags": [
                     "Programa"
                 ],
-                "summary": "Criar novo bloco",
+                "summary": "Criar bloco",
                 "parameters": [
                     {
                         "type": "integer",
@@ -149,7 +204,14 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingBlock"
+                        }
+                    }
+                }
             }
         },
         "/program/{id}/training-block/{training_block_id}/week": {
@@ -163,7 +225,7 @@ const docTemplate = `{
                 "tags": [
                     "Programa"
                 ],
-                "summary": "Criar nova semana",
+                "summary": "Criar semana",
                 "parameters": [
                     {
                         "type": "integer",
@@ -174,7 +236,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "training week ID",
+                        "description": "training block ID",
                         "name": "training_block_id",
                         "in": "path",
                         "required": true
@@ -189,7 +251,14 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.TrainingWeek"
+                        }
+                    }
+                }
             }
         },
         "/program/{id}/training-block/{training_block_id}/week/{week_id}/workout": {
@@ -203,7 +272,7 @@ const docTemplate = `{
                 "tags": [
                     "Programa"
                 ],
-                "summary": "Criar novo treino",
+                "summary": "Criar treino",
                 "parameters": [
                     {
                         "type": "integer",
@@ -214,8 +283,15 @@ const docTemplate = `{
                     },
                     {
                         "type": "integer",
-                        "description": "training week ID",
+                        "description": "training block ID",
                         "name": "training_block_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "training week ID",
+                        "name": "week_id",
                         "in": "path",
                         "required": true
                     },
@@ -229,28 +305,234 @@ const docTemplate = `{
                         }
                     }
                 ],
-                "responses": {}
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Workout"
+                        }
+                    }
+                }
+            }
+        },
+        "/session/{session_id}/finish": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Logbook"
+                ],
+                "summary": "Finalizar sessão",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "session ID",
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.SessionFinish"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Session"
+                        }
+                    }
+                }
+            }
+        },
+        "/session/{session_id}/set": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Logbook"
+                ],
+                "summary": "Registrar série executada",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "session ID",
+                        "name": "session_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.SessionSetCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.SessionSet"
+                        }
+                    }
+                }
+            }
+        },
+        "/workout/{workout_id}/session": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Logbook"
+                ],
+                "summary": "Iniciar sessão de treino",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "workout ID",
+                        "name": "workout_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.SessionCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.Session"
+                        }
+                    }
+                }
+            }
+        },
+        "/workout/{workout_id}/set": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Programa"
+                ],
+                "summary": "Adicionar série planejada ao treino",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "workout ID",
+                        "name": "workout_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "input",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.WorkoutSetCreate"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/domain.WorkoutSet"
+                        }
+                    }
+                }
             }
         }
     },
     "definitions": {
+        "domain.Exercise": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "muscles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/domain.Muscle"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "domain.ExerciseCreate": {
             "type": "object",
             "properties": {
-                "name": {
-                    "type": "string"
-                },
-                "targetedMuscles": {
+                "muscle_ids": {
                     "type": "array",
                     "items": {
                         "type": "integer"
                     }
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.Muscle": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
                 }
             }
         },
         "domain.MuscleCreate": {
             "type": "object",
             "properties": {
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.Program": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
                 "name": {
                     "type": "string"
                 }
@@ -264,6 +546,129 @@ const docTemplate = `{
                 }
             }
         },
+        "domain.Session": {
+            "type": "object",
+            "properties": {
+                "finished_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "workout_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "domain.SessionCreate": {
+            "type": "object",
+            "properties": {
+                "notes": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.SessionFinish": {
+            "type": "object",
+            "properties": {
+                "finished_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "domain.SessionSet": {
+            "type": "object",
+            "properties": {
+                "exercise_id": {
+                    "type": "integer"
+                },
+                "exercise_order": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "reps": {
+                    "type": "integer"
+                },
+                "rir": {
+                    "type": "number"
+                },
+                "rpe": {
+                    "type": "number"
+                },
+                "session_id": {
+                    "type": "integer"
+                },
+                "set_number": {
+                    "type": "integer"
+                },
+                "weight": {
+                    "type": "number"
+                },
+                "workout_set_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "domain.SessionSetCreate": {
+            "type": "object",
+            "properties": {
+                "exercise_id": {
+                    "type": "integer"
+                },
+                "exercise_order": {
+                    "type": "integer"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "reps": {
+                    "type": "integer"
+                },
+                "rir": {
+                    "type": "number"
+                },
+                "rpe": {
+                    "type": "number"
+                },
+                "set_number": {
+                    "type": "integer"
+                },
+                "weight": {
+                    "type": "number"
+                },
+                "workout_set_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "domain.TrainingBlock": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "program": {
+                    "$ref": "#/definitions/domain.Program"
+                }
+            }
+        },
         "domain.TrainingBlockCreate": {
             "type": "object",
             "properties": {
@@ -272,11 +677,42 @@ const docTemplate = `{
                 }
             }
         },
+        "domain.TrainingWeek": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "training_block": {
+                    "$ref": "#/definitions/domain.TrainingBlock"
+                }
+            }
+        },
         "domain.TrainingWeekCreate": {
             "type": "object",
             "properties": {
                 "name": {
                     "type": "string"
+                }
+            }
+        },
+        "domain.Workout": {
+            "type": "object",
+            "properties": {
+                "focus": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "training_week": {
+                    "$ref": "#/definitions/domain.TrainingWeek"
                 }
             }
         },
@@ -290,11 +726,64 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
-        }
-    },
-    "securityDefinitions": {
-        "BasicAuth": {
-            "type": "basic"
+        },
+        "domain.WorkoutSet": {
+            "type": "object",
+            "properties": {
+                "exercise_id": {
+                    "type": "integer"
+                },
+                "exercise_order": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "reps": {
+                    "type": "integer"
+                },
+                "rir": {
+                    "type": "number"
+                },
+                "rpe": {
+                    "type": "number"
+                },
+                "set_number": {
+                    "type": "integer"
+                },
+                "weight": {
+                    "type": "number"
+                },
+                "workout_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "domain.WorkoutSetCreate": {
+            "type": "object",
+            "properties": {
+                "exercise_id": {
+                    "type": "integer"
+                },
+                "exercise_order": {
+                    "type": "integer"
+                },
+                "reps": {
+                    "type": "integer"
+                },
+                "rir": {
+                    "type": "number"
+                },
+                "rpe": {
+                    "type": "number"
+                },
+                "set_number": {
+                    "type": "integer"
+                },
+                "weight": {
+                    "type": "number"
+                }
+            }
         }
     },
     "externalDocs": {

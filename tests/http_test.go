@@ -1,6 +1,9 @@
 package tests
 
 import (
+	"bytes"
+	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,5 +102,36 @@ func TestCORSPreflight(t *testing.T) {
 	resp = c.call(http.MethodGet, "/program", nil, http.StatusOK, nil)
 	if got := resp.header.Get("Access-Control-Allow-Origin"); got != "*" {
 		t.Errorf("GET Access-Control-Allow-Origin = %q", got)
+	}
+}
+
+func TestLogsRequestsAndInternalErrors(t *testing.T) {
+	c := env.client(t)
+	var logs bytes.Buffer
+	routes := handlers.New(env.services, handlers.Options{Logger: slog.New(slog.NewTextHandler(&logs, nil))}).Routes()
+
+	req := httptest.NewRequest(http.MethodGet, "/program?page=1", nil)
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	routes.ServeHTTP(httptest.NewRecorder(), req)
+	if got := logs.String(); !strings.Contains(got, "msg=request method=GET path=/program status=200") {
+		t.Errorf("request log = %q", got)
+	}
+
+	logs.Reset()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	routes.ServeHTTP(rec, req.WithContext(ctx))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("GET /program with canceled context = %d, want 500", rec.Code)
+	}
+	got := logs.String()
+	for _, want := range []string{"level=ERROR", "path=/program", "context canceled", "status=500"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("logs %q do not contain %q", got, want)
+		}
+	}
+	if strings.Contains(got, c.token) {
+		t.Errorf("logs expose the bearer token")
 	}
 }

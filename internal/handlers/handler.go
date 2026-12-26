@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"cmp"
+	"log/slog"
 	"net/http"
 
 	"main/internal/app"
@@ -12,6 +14,7 @@ import (
 type Options struct {
 	AllowedOrigins []string
 	Swagger        bool
+	Logger         *slog.Logger
 }
 
 type Handler struct {
@@ -20,6 +23,7 @@ type Handler struct {
 	logbook *app.LogbookService
 	plan    *app.PlanService
 	options Options
+	logger  *slog.Logger
 }
 
 type errorHandlerFunc func(w http.ResponseWriter, r *http.Request) error
@@ -31,6 +35,7 @@ func New(services app.Services, options Options) *Handler {
 		logbook: services.Logbook,
 		plan:    services.Plan,
 		options: options,
+		logger:  cmp.Or(options.Logger, slog.Default()),
 	}
 }
 
@@ -79,13 +84,13 @@ func (h *Handler) Routes() http.Handler {
 	api.Handle("/session/{session_id}/set", h.handle(h.logSessionSet)).Methods(http.MethodPost)
 	api.Handle("/session/{session_id}/finish", h.handle(h.finishSession)).Methods(http.MethodPost)
 
-	return h.cors(r)
+	return h.logRequests(h.cors(r))
 }
 
 func (h *Handler) handle(fn errorHandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := fn(w, r); err != nil {
-			h.writeError(w, err)
+			h.writeError(w, r, err)
 		}
 	}
 }

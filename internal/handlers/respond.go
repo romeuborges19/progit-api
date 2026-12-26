@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log"
 	"net/http"
 	"strconv"
 
@@ -31,7 +30,7 @@ type errorBody struct {
 func (h *Handler) writeJSON(w http.ResponseWriter, status int, body any) {
 	data, err := json.MarshalIndent(body, "", "  ")
 	if err != nil {
-		log.Println("encoding response:", err)
+		h.logger.Error("encoding response", "error", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
@@ -40,7 +39,7 @@ func (h *Handler) writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Write(data)
 }
 
-func (h *Handler) writeError(w http.ResponseWriter, err error) {
+func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var appErr *app.Error
 	if errors.As(err, &appErr) {
 		if status, ok := statusByKind[appErr.Kind]; ok {
@@ -48,7 +47,7 @@ func (h *Handler) writeError(w http.ResponseWriter, err error) {
 			return
 		}
 	}
-	log.Println(err)
+	h.logger.ErrorContext(r.Context(), "internal error", "method", r.Method, "path", r.URL.Path, "error", err)
 	h.writeJSON(w, http.StatusInternalServerError, errorBody{Error: "internal error", Code: "internal"})
 }
 

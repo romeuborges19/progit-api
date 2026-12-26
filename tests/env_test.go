@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"main/internal/app"
 	"main/internal/db"
-	"main/internal/domain"
 	"main/internal/handlers"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,7 +32,7 @@ type testEnv struct {
 	pool     *pgxpool.Pool
 	sqlDB    *sql.DB
 	migrator *goose.Provider
-	service  *domain.Service
+	services app.Services
 	server   *httptest.Server
 }
 
@@ -74,12 +74,12 @@ func (e *testEnv) setup() error {
 	if err := e.migrate(ctx); err != nil {
 		return err
 	}
-	service, err := domain.NewService(pool, []byte(testJWTSecret))
+	services, err := app.New(pool, app.Config{JWTSecret: []byte(testJWTSecret)})
 	if err != nil {
 		return err
 	}
-	e.server = httptest.NewServer(handlers.New(service, handlers.Options{AllowedOrigins: []string{"*"}, Swagger: true}).Routes())
-	e.service = service
+	e.server = httptest.NewServer(handlers.New(services, handlers.Options{AllowedOrigins: []string{"*"}, Swagger: true}).Routes())
+	e.services = services
 	return nil
 }
 
@@ -122,11 +122,11 @@ func (e *testEnv) client(t *testing.T) apiClient {
 func (e *testEnv) signedUp(t *testing.T, username string) apiClient {
 	t.Helper()
 	c := apiClient{t: t, baseURL: e.server.URL}
-	user := domain.UserCreate{Username: username, FirstName: "Test", LastName: "User", Password: testPassword}
+	user := app.UserCreate{Username: username, FirstName: "Test", LastName: "User", Password: testPassword}
 	c.call(http.MethodPost, "/auth/user", user, http.StatusCreated, nil)
 
-	var tokens domain.TokenPair
-	c.call(http.MethodPost, "/auth/login", domain.UserLogin{Username: username, Password: testPassword}, http.StatusOK, &tokens)
+	var tokens app.TokenPair
+	c.call(http.MethodPost, "/auth/login", app.UserLogin{Username: username, Password: testPassword}, http.StatusOK, &tokens)
 	c.token = tokens.AccessToken
 	c.refreshToken = tokens.RefreshToken
 	return c

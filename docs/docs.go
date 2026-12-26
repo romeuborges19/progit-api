@@ -34,7 +34,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.UserLogin"
+                            "$ref": "#/definitions/app.UserLogin"
                         }
                     }
                 ],
@@ -42,7 +42,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.TokenPair"
+                            "$ref": "#/definitions/app.TokenPair"
                         }
                     }
                 }
@@ -67,7 +67,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.TokenRefresh"
+                            "$ref": "#/definitions/app.TokenRefresh"
                         }
                     }
                 ],
@@ -75,7 +75,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.TokenPair"
+                            "$ref": "#/definitions/app.TokenPair"
                         }
                     }
                 }
@@ -100,7 +100,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.UserCreate"
+                            "$ref": "#/definitions/app.UserCreate"
                         }
                     }
                 ],
@@ -108,7 +108,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.User"
+                            "$ref": "#/definitions/app.User"
                         }
                     }
                 }
@@ -134,7 +134,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/domain.Exercise"
+                                "$ref": "#/definitions/app.Exercise"
                             }
                         }
                     }
@@ -164,7 +164,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.ExerciseCreate"
+                            "$ref": "#/definitions/app.ExerciseCreate"
                         }
                     }
                 ],
@@ -172,7 +172,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.Exercise"
+                            "$ref": "#/definitions/app.Exercise"
                         }
                     }
                 }
@@ -196,7 +196,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.User"
+                            "$ref": "#/definitions/app.User"
                         }
                     }
                 }
@@ -222,7 +222,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/domain.Muscle"
+                                "$ref": "#/definitions/app.Muscle"
                             }
                         }
                     }
@@ -251,7 +251,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.MuscleCreate"
+                            "$ref": "#/definitions/app.MuscleCreate"
                         }
                     }
                 ],
@@ -259,7 +259,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.Muscle"
+                            "$ref": "#/definitions/app.Muscle"
                         }
                     }
                 }
@@ -285,7 +285,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/domain.ProgramSummary"
+                                "$ref": "#/definitions/app.ProgramSummary"
                             }
                         }
                     }
@@ -314,7 +314,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.ProgramCreate"
+                            "$ref": "#/definitions/app.ProgramCreate"
                         }
                     }
                 ],
@@ -322,7 +322,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.Program"
+                            "$ref": "#/definitions/app.Program"
                         }
                     }
                 }
@@ -355,7 +355,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.ProgramDetail"
+                            "$ref": "#/definitions/app.ProgramDetail"
                         }
                     }
                 }
@@ -390,7 +390,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.NameUpdate"
+                            "$ref": "#/definitions/app.NameUpdate"
                         }
                     }
                 ],
@@ -398,7 +398,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.Program"
+                            "$ref": "#/definitions/app.Program"
                         }
                     }
                 }
@@ -461,7 +461,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingBlockCreate"
+                            "$ref": "#/definitions/app.TrainingBlockCreate"
                         }
                     }
                 ],
@@ -469,7 +469,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingBlock"
+                            "$ref": "#/definitions/app.TrainingBlock"
                         }
                     }
                 }
@@ -504,7 +504,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.OrderUpdate"
+                            "$ref": "#/definitions/app.OrderUpdate"
                         }
                     }
                 ],
@@ -553,7 +553,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.NameUpdate"
+                            "$ref": "#/definitions/app.NameUpdate"
                         }
                     }
                 ],
@@ -561,7 +561,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingBlock"
+                            "$ref": "#/definitions/app.TrainingBlock"
                         }
                     }
                 }
@@ -639,7 +639,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingBlockCopy"
+                            "$ref": "#/definitions/app.TrainingBlockCopy"
                         }
                     }
                 ],
@@ -647,7 +647,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingBlockDetail"
+                            "$ref": "#/definitions/app.TrainingBlockDetail"
                         }
                     }
                 }
@@ -691,7 +691,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingWeekCreate"
+                            "$ref": "#/definitions/app.TrainingWeekCreate"
                         }
                     }
                 ],
@@ -699,7 +699,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingWeek"
+                            "$ref": "#/definitions/app.TrainingWeek"
                         }
                     }
                 }
@@ -741,7 +741,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.OrderUpdate"
+                            "$ref": "#/definitions/app.OrderUpdate"
                         }
                     }
                 ],
@@ -797,7 +797,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.NameUpdate"
+                            "$ref": "#/definitions/app.NameUpdate"
                         }
                     }
                 ],
@@ -805,7 +805,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingWeek"
+                            "$ref": "#/definitions/app.TrainingWeek"
                         }
                     }
                 }
@@ -897,7 +897,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingWeekCopy"
+                            "$ref": "#/definitions/app.TrainingWeekCopy"
                         }
                     }
                 ],
@@ -905,7 +905,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.TrainingBlockDetail"
+                            "$ref": "#/definitions/app.TrainingBlockDetail"
                         }
                     }
                 }
@@ -957,7 +957,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.WorkoutCreate"
+                            "$ref": "#/definitions/app.WorkoutCreate"
                         }
                     }
                 ],
@@ -965,7 +965,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.Workout"
+                            "$ref": "#/definitions/app.Workout"
                         }
                     }
                 }
@@ -1014,7 +1014,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.OrderUpdate"
+                            "$ref": "#/definitions/app.OrderUpdate"
                         }
                     }
                 ],
@@ -1056,7 +1056,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.SessionFinish"
+                            "$ref": "#/definitions/app.SessionFinish"
                         }
                     }
                 ],
@@ -1064,7 +1064,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.Session"
+                            "$ref": "#/definitions/app.Session"
                         }
                     }
                 }
@@ -1101,7 +1101,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.SessionSetCreate"
+                            "$ref": "#/definitions/app.SessionSetCreate"
                         }
                     }
                 ],
@@ -1109,7 +1109,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.SessionSet"
+                            "$ref": "#/definitions/app.SessionSet"
                         }
                     }
                 }
@@ -1147,7 +1147,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.WorkoutUpdate"
+                            "$ref": "#/definitions/app.WorkoutUpdate"
                         }
                     }
                 ],
@@ -1155,7 +1155,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/domain.WorkoutDetail"
+                            "$ref": "#/definitions/app.WorkoutDetail"
                         }
                     }
                 }
@@ -1217,7 +1217,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.WorkoutExerciseCreate"
+                            "$ref": "#/definitions/app.WorkoutExerciseCreate"
                         }
                     }
                 ],
@@ -1225,7 +1225,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.WorkoutExercise"
+                            "$ref": "#/definitions/app.WorkoutExercise"
                         }
                     }
                 }
@@ -1262,7 +1262,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.SessionCreate"
+                            "$ref": "#/definitions/app.SessionCreate"
                         }
                     }
                 ],
@@ -1270,7 +1270,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/domain.Session"
+                            "$ref": "#/definitions/app.Session"
                         }
                     }
                 }
@@ -1278,7 +1278,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "domain.Exercise": {
+        "app.Exercise": {
             "type": "object",
             "properties": {
                 "id": {
@@ -1287,7 +1287,7 @@ const docTemplate = `{
                 "muscles": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.Muscle"
+                        "$ref": "#/definitions/app.Muscle"
                     }
                 },
                 "name": {
@@ -1295,7 +1295,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.ExerciseCreate": {
+        "app.ExerciseCreate": {
             "type": "object",
             "properties": {
                 "muscle_ids": {
@@ -1309,7 +1309,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.Muscle": {
+        "app.Muscle": {
             "type": "object",
             "properties": {
                 "id": {
@@ -1320,7 +1320,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.MuscleCreate": {
+        "app.MuscleCreate": {
             "type": "object",
             "properties": {
                 "name": {
@@ -1328,7 +1328,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.NameUpdate": {
+        "app.NameUpdate": {
             "type": "object",
             "properties": {
                 "name": {
@@ -1336,7 +1336,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.OrderUpdate": {
+        "app.OrderUpdate": {
             "type": "object",
             "properties": {
                 "ids": {
@@ -1347,7 +1347,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.Program": {
+        "app.Program": {
             "type": "object",
             "properties": {
                 "author_id": {
@@ -1361,7 +1361,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.ProgramCreate": {
+        "app.ProgramCreate": {
             "type": "object",
             "properties": {
                 "name": {
@@ -1369,7 +1369,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.ProgramDetail": {
+        "app.ProgramDetail": {
             "type": "object",
             "properties": {
                 "author_id": {
@@ -1384,12 +1384,12 @@ const docTemplate = `{
                 "training_blocks": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.TrainingBlockDetail"
+                        "$ref": "#/definitions/app.TrainingBlockDetail"
                     }
                 }
             }
         },
-        "domain.ProgramSummary": {
+        "app.ProgramSummary": {
             "type": "object",
             "properties": {
                 "author_id": {
@@ -1412,7 +1412,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.Session": {
+        "app.Session": {
             "type": "object",
             "properties": {
                 "finished_at": {
@@ -1435,7 +1435,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.SessionCreate": {
+        "app.SessionCreate": {
             "type": "object",
             "properties": {
                 "notes": {
@@ -1446,7 +1446,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.SessionFinish": {
+        "app.SessionFinish": {
             "type": "object",
             "properties": {
                 "finished_at": {
@@ -1454,7 +1454,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.SessionSet": {
+        "app.SessionSet": {
             "type": "object",
             "properties": {
                 "exercise_id": {
@@ -1492,7 +1492,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.SessionSetCreate": {
+        "app.SessionSetCreate": {
             "type": "object",
             "properties": {
                 "exercise_id": {
@@ -1524,7 +1524,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.TokenPair": {
+        "app.TokenPair": {
             "type": "object",
             "properties": {
                 "access_token": {
@@ -1535,7 +1535,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.TokenRefresh": {
+        "app.TokenRefresh": {
             "type": "object",
             "properties": {
                 "refresh_token": {
@@ -1543,7 +1543,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.TrainingBlock": {
+        "app.TrainingBlock": {
             "type": "object",
             "properties": {
                 "block_order": {
@@ -1556,11 +1556,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "program": {
-                    "$ref": "#/definitions/domain.Program"
+                    "$ref": "#/definitions/app.Program"
                 }
             }
         },
-        "domain.TrainingBlockCopy": {
+        "app.TrainingBlockCopy": {
             "type": "object",
             "properties": {
                 "name": {
@@ -1568,7 +1568,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.TrainingBlockCreate": {
+        "app.TrainingBlockCreate": {
             "type": "object",
             "properties": {
                 "name": {
@@ -1576,7 +1576,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.TrainingBlockDetail": {
+        "app.TrainingBlockDetail": {
             "type": "object",
             "properties": {
                 "block_order": {
@@ -1591,12 +1591,12 @@ const docTemplate = `{
                 "training_weeks": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.TrainingWeekDetail"
+                        "$ref": "#/definitions/app.TrainingWeekDetail"
                     }
                 }
             }
         },
-        "domain.TrainingWeek": {
+        "app.TrainingWeek": {
             "type": "object",
             "properties": {
                 "id": {
@@ -1606,28 +1606,28 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "training_block": {
-                    "$ref": "#/definitions/domain.TrainingBlock"
+                    "$ref": "#/definitions/app.TrainingBlock"
                 },
                 "week_order": {
                     "type": "integer"
                 }
             }
         },
-        "domain.TrainingWeekCopy": {
+        "app.TrainingWeekCopy": {
             "type": "object",
             "properties": {
                 "name": {
                     "type": "string"
                 },
                 "new_training_block": {
-                    "$ref": "#/definitions/domain.TrainingBlockCreate"
+                    "$ref": "#/definitions/app.TrainingBlockCreate"
                 },
                 "training_block_id": {
                     "type": "integer"
                 }
             }
         },
-        "domain.TrainingWeekCreate": {
+        "app.TrainingWeekCreate": {
             "type": "object",
             "properties": {
                 "name": {
@@ -1635,7 +1635,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.TrainingWeekDetail": {
+        "app.TrainingWeekDetail": {
             "type": "object",
             "properties": {
                 "id": {
@@ -1650,12 +1650,12 @@ const docTemplate = `{
                 "workouts": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.WorkoutDetail"
+                        "$ref": "#/definitions/app.WorkoutDetail"
                     }
                 }
             }
         },
-        "domain.User": {
+        "app.User": {
             "type": "object",
             "properties": {
                 "first_name": {
@@ -1672,7 +1672,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.UserCreate": {
+        "app.UserCreate": {
             "type": "object",
             "properties": {
                 "first_name": {
@@ -1689,7 +1689,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.UserLogin": {
+        "app.UserLogin": {
             "type": "object",
             "properties": {
                 "password": {
@@ -1700,13 +1700,13 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.Workout": {
+        "app.Workout": {
             "type": "object",
             "properties": {
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.WorkoutExerciseDetail"
+                        "$ref": "#/definitions/app.WorkoutExerciseDetail"
                     }
                 },
                 "focus": {
@@ -1719,20 +1719,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "training_week": {
-                    "$ref": "#/definitions/domain.TrainingWeek"
+                    "$ref": "#/definitions/app.TrainingWeek"
                 },
                 "workout_order": {
                     "type": "integer"
                 }
             }
         },
-        "domain.WorkoutCreate": {
+        "app.WorkoutCreate": {
             "type": "object",
             "properties": {
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.WorkoutExerciseCreate"
+                        "$ref": "#/definitions/app.WorkoutExerciseCreate"
                     }
                 },
                 "focus": {
@@ -1743,13 +1743,13 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.WorkoutDetail": {
+        "app.WorkoutDetail": {
             "type": "object",
             "properties": {
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.WorkoutExerciseDetail"
+                        "$ref": "#/definitions/app.WorkoutExerciseDetail"
                     }
                 },
                 "focus": {
@@ -1766,7 +1766,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.WorkoutExercise": {
+        "app.WorkoutExercise": {
             "type": "object",
             "properties": {
                 "exercise_id": {
@@ -1798,7 +1798,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.WorkoutExerciseCreate": {
+        "app.WorkoutExerciseCreate": {
             "type": "object",
             "properties": {
                 "exercise_id": {
@@ -1824,11 +1824,11 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.WorkoutExerciseDetail": {
+        "app.WorkoutExerciseDetail": {
             "type": "object",
             "properties": {
                 "exercise": {
-                    "$ref": "#/definitions/domain.Exercise"
+                    "$ref": "#/definitions/app.Exercise"
                 },
                 "exercise_order": {
                     "type": "integer"
@@ -1853,7 +1853,7 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.WorkoutExerciseUpdate": {
+        "app.WorkoutExerciseUpdate": {
             "type": "object",
             "properties": {
                 "exercise_id": {
@@ -1882,13 +1882,13 @@ const docTemplate = `{
                 }
             }
         },
-        "domain.WorkoutUpdate": {
+        "app.WorkoutUpdate": {
             "type": "object",
             "properties": {
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/domain.WorkoutExerciseUpdate"
+                        "$ref": "#/definitions/app.WorkoutExerciseUpdate"
                     }
                 },
                 "focus": {

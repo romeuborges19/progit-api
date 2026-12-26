@@ -1,16 +1,16 @@
 definitions:
-  domain.Exercise:
+  app.Exercise:
     properties:
       id:
         type: integer
       muscles:
         items:
-          $ref: '#/definitions/domain.Muscle'
+          $ref: '#/definitions/app.Muscle'
         type: array
       name:
         type: string
     type: object
-  domain.ExerciseCreate:
+  app.ExerciseCreate:
     properties:
       muscle_ids:
         items:
@@ -19,31 +19,31 @@ definitions:
       name:
         type: string
     type: object
-  domain.Muscle:
+  app.Muscle:
     properties:
       id:
         type: integer
       name:
         type: string
     type: object
-  domain.MuscleCreate:
+  app.MuscleCreate:
     properties:
       name:
         type: string
     type: object
-  domain.NameUpdate:
+  app.NameUpdate:
     properties:
       name:
         type: string
     type: object
-  domain.OrderUpdate:
+  app.OrderUpdate:
     properties:
       ids:
         items:
           type: integer
         type: array
     type: object
-  domain.Program:
+  app.Program:
     properties:
       author_id:
         type: integer
@@ -52,12 +52,12 @@ definitions:
       name:
         type: string
     type: object
-  domain.ProgramCreate:
+  app.ProgramCreate:
     properties:
       name:
         type: string
     type: object
-  domain.ProgramDetail:
+  app.ProgramDetail:
     properties:
       author_id:
         type: integer
@@ -67,10 +67,10 @@ definitions:
         type: string
       training_blocks:
         items:
-          $ref: '#/definitions/domain.TrainingBlockDetail'
+          $ref: '#/definitions/app.TrainingBlockDetail'
         type: array
     type: object
-  domain.ProgramSummary:
+  app.ProgramSummary:
     properties:
       author_id:
         type: integer
@@ -85,7 +85,7 @@ definitions:
       workout_count:
         type: integer
     type: object
-  domain.Session:
+  app.Session:
     properties:
       finished_at:
         type: string
@@ -100,19 +100,19 @@ definitions:
       workout_id:
         type: integer
     type: object
-  domain.SessionCreate:
+  app.SessionCreate:
     properties:
       notes:
         type: string
       started_at:
         type: string
     type: object
-  domain.SessionFinish:
+  app.SessionFinish:
     properties:
       finished_at:
         type: string
     type: object
-  domain.SessionSet:
+  app.SessionSet:
     properties:
       exercise_id:
         type: integer
@@ -137,7 +137,7 @@ definitions:
       workout_exercise_id:
         type: integer
     type: object
-  domain.SessionSetCreate:
+  app.SessionSetCreate:
     properties:
       exercise_id:
         type: integer
@@ -158,19 +158,19 @@ definitions:
       workout_exercise_id:
         type: integer
     type: object
-  domain.TokenPair:
+  app.TokenPair:
     properties:
       access_token:
         type: string
       refresh_token:
         type: string
     type: object
-  domain.TokenRefresh:
+  app.TokenRefresh:
     properties:
       refresh_token:
         type: string
     type: object
-  domain.TrainingBlock:
+  app.TrainingBlock:
     properties:
       block_order:
         type: integer
@@ -179,19 +179,19 @@ definitions:
       name:
         type: string
       program:
-        $ref: '#/definitions/domain.Program'
+        $ref: '#/definitions/app.Program'
     type: object
-  domain.TrainingBlockCopy:
+  app.TrainingBlockCopy:
     properties:
       name:
         type: string
     type: object
-  domain.TrainingBlockCreate:
+  app.TrainingBlockCreate:
     properties:
       name:
         type: string
     type: object
-  domain.TrainingBlockDetail:
+  app.TrainingBlockDetail:
     properties:
       block_order:
         type: integer
@@ -201,35 +201,35 @@ definitions:
         type: string
       training_weeks:
         items:
-          $ref: '#/definitions/domain.TrainingWeekDetail'
+          $ref: '#/definitions/app.TrainingWeekDetail'
         type: array
     type: object
-  domain.TrainingWeek:
+  app.TrainingWeek:
     properties:
       id:
         type: integer
       name:
         type: string
       training_block:
-        $ref: '#/definitions/domain.TrainingBlock'
+        $ref: '#/definitions/app.TrainingBlock'
       week_order:
         type: integer
     type: object
-  domain.TrainingWeekCopy:
+  app.TrainingWeekCopy:
     properties:
       name:
         type: string
       new_training_block:
-        $ref: '#/definitions/domain.TrainingBlockCreate'
+        $ref: '#/definitions/app.TrainingBlockCreate'
       training_block_id:
         type: integer
     type: object
-  domain.TrainingWeekCreate:
+  app.TrainingWeekCreate:
     properties:
       name:
         type: string
     type: object
-  domain.TrainingWeekDetail:
+  app.TrainingWeekDetail:
     properties:
       id:
         type: integer
@@ -239,10 +239,10 @@ definitions:
         type: integer
       workouts:
         items:
-          $ref: '#/definitions/domain.WorkoutDetail'
+          $ref: '#/definitions/app.WorkoutDetail'
         type: array
     type: object
-  domain.User:
+  app.User:
     properties:
       first_name:
         type: string
@@ -253,7 +253,7 @@ definitions:
       username:
         type: string
     type: object
-  domain.UserCreate:
+  app.UserCreate:
     properties:
       first_name:
         type: string
@@ -264,18 +264,18 @@ definitions:
       username:
         type: string
     type: object
-  domain.UserLogin:
+  app.UserLogin:
     properties:
       password:
         type: string
       username:
         type: string
     type: object
-  domain.Workout:
+  app.Workout:
     properties:
       exercises:
         items:
-          $ref: '#/definitions/domain.WorkoutExerciseDetail'
+          $ref: '#/definitions/app.WorkoutExerciseDetail'
         type: array
       focus:
         type: string
@@ -284,26 +284,26 @@ definitions:
       name:
         type: string
       training_week:
-        $ref: '#/definitions/domain.TrainingWeek'
+        $ref: '#/definitions/app.TrainingWeek'
       workout_order:
         type: integer
     type: object
-  domain.WorkoutCreate:
+  app.WorkoutCreate:
     properties:
       exercises:
         items:
-          $ref: '#/definitions/domain.WorkoutExerciseCreate'
+          $ref: '#/definitions/app.WorkoutExerciseCreate'
         type: array
       focus:
         type: string
       name:
         type: string
     type: object
-  domain.WorkoutDetail:
+  app.WorkoutDetail:
     properties:
       exercises:
         items:
-          $ref: '#/definitions/domain.WorkoutExerciseDetail'
+          $ref: '#/definitions/app.WorkoutExerciseDetail'
         type: array
       focus:
         type: string
@@ -314,7 +314,7 @@ definitions:
       workout_order:
         type: integer
     type: object
-  domain.WorkoutExercise:
+  app.WorkoutExercise:
     properties:
       exercise_id:
         type: integer
@@ -335,7 +335,7 @@ definitions:
       workout_id:
         type: integer
     type: object
-  domain.WorkoutExerciseCreate:
+  app.WorkoutExerciseCreate:
     properties:
       exercise_id:
         type: integer
@@ -352,10 +352,10 @@ definitions:
       weight:
         type: number
     type: object
-  domain.WorkoutExerciseDetail:
+  app.WorkoutExerciseDetail:
     properties:
       exercise:
-        $ref: '#/definitions/domain.Exercise'
+        $ref: '#/definitions/app.Exercise'
       exercise_order:
         type: integer
       id:
@@ -371,7 +371,7 @@ definitions:
       weight:
         type: number
     type: object
-  domain.WorkoutExerciseUpdate:
+  app.WorkoutExerciseUpdate:
     properties:
       exercise_id:
         type: integer
@@ -390,11 +390,11 @@ definitions:
       weight:
         type: number
     type: object
-  domain.WorkoutUpdate:
+  app.WorkoutUpdate:
     properties:
       exercises:
         items:
-          $ref: '#/definitions/domain.WorkoutExerciseUpdate'
+          $ref: '#/definitions/app.WorkoutExerciseUpdate'
         type: array
       focus:
         type: string
@@ -421,14 +421,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.UserLogin'
+          $ref: '#/definitions/app.UserLogin'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.TokenPair'
+            $ref: '#/definitions/app.TokenPair'
       summary: Login
       tags:
       - Auth
@@ -442,14 +442,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.TokenRefresh'
+          $ref: '#/definitions/app.TokenRefresh'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.TokenPair'
+            $ref: '#/definitions/app.TokenPair'
       summary: Renovar tokens
       tags:
       - Auth
@@ -463,14 +463,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.UserCreate'
+          $ref: '#/definitions/app.UserCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.User'
+            $ref: '#/definitions/app.User'
       summary: Criar usuário
       tags:
       - Auth
@@ -483,7 +483,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/domain.Exercise'
+              $ref: '#/definitions/app.Exercise'
             type: array
       security:
       - BearerAuth: []
@@ -501,14 +501,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.ExerciseCreate'
+          $ref: '#/definitions/app.ExerciseCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.Exercise'
+            $ref: '#/definitions/app.Exercise'
       security:
       - BearerAuth: []
       summary: Criar exercício
@@ -522,7 +522,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.User'
+            $ref: '#/definitions/app.User'
       security:
       - BearerAuth: []
       summary: Usuário autenticado
@@ -537,7 +537,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/domain.Muscle'
+              $ref: '#/definitions/app.Muscle'
             type: array
       security:
       - BearerAuth: []
@@ -553,14 +553,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.MuscleCreate'
+          $ref: '#/definitions/app.MuscleCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.Muscle'
+            $ref: '#/definitions/app.Muscle'
       security:
       - BearerAuth: []
       summary: Criar músculo
@@ -575,7 +575,7 @@ paths:
           description: OK
           schema:
             items:
-              $ref: '#/definitions/domain.ProgramSummary'
+              $ref: '#/definitions/app.ProgramSummary'
             type: array
       security:
       - BearerAuth: []
@@ -591,14 +591,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.ProgramCreate'
+          $ref: '#/definitions/app.ProgramCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.Program'
+            $ref: '#/definitions/app.Program'
       security:
       - BearerAuth: []
       summary: Criar programa
@@ -635,7 +635,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.ProgramDetail'
+            $ref: '#/definitions/app.ProgramDetail'
       security:
       - BearerAuth: []
       summary: Detalhar programa
@@ -655,14 +655,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.NameUpdate'
+          $ref: '#/definitions/app.NameUpdate'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.Program'
+            $ref: '#/definitions/app.Program'
       security:
       - BearerAuth: []
       summary: Renomear programa
@@ -683,14 +683,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.TrainingBlockCreate'
+          $ref: '#/definitions/app.TrainingBlockCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.TrainingBlock'
+            $ref: '#/definitions/app.TrainingBlock'
       security:
       - BearerAuth: []
       summary: Criar bloco
@@ -738,14 +738,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.NameUpdate'
+          $ref: '#/definitions/app.NameUpdate'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.TrainingBlock'
+            $ref: '#/definitions/app.TrainingBlock'
       security:
       - BearerAuth: []
       summary: Renomear bloco
@@ -773,14 +773,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.TrainingBlockCopy'
+          $ref: '#/definitions/app.TrainingBlockCopy'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.TrainingBlockDetail'
+            $ref: '#/definitions/app.TrainingBlockDetail'
       security:
       - BearerAuth: []
       summary: Replicar bloco
@@ -806,14 +806,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.TrainingWeekCreate'
+          $ref: '#/definitions/app.TrainingWeekCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.TrainingWeek'
+            $ref: '#/definitions/app.TrainingWeek'
       security:
       - BearerAuth: []
       summary: Criar semana
@@ -871,14 +871,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.NameUpdate'
+          $ref: '#/definitions/app.NameUpdate'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.TrainingWeek'
+            $ref: '#/definitions/app.TrainingWeek'
       security:
       - BearerAuth: []
       summary: Renomear semana
@@ -912,14 +912,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.TrainingWeekCopy'
+          $ref: '#/definitions/app.TrainingWeekCopy'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.TrainingBlockDetail'
+            $ref: '#/definitions/app.TrainingBlockDetail'
       security:
       - BearerAuth: []
       summary: Replicar semana
@@ -952,14 +952,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.WorkoutCreate'
+          $ref: '#/definitions/app.WorkoutCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.Workout'
+            $ref: '#/definitions/app.Workout'
       security:
       - BearerAuth: []
       summary: Criar treino
@@ -992,7 +992,7 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.OrderUpdate'
+          $ref: '#/definitions/app.OrderUpdate'
       responses:
         "204":
           description: No Content
@@ -1023,7 +1023,7 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.OrderUpdate'
+          $ref: '#/definitions/app.OrderUpdate'
       responses:
         "204":
           description: No Content
@@ -1049,7 +1049,7 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.OrderUpdate'
+          $ref: '#/definitions/app.OrderUpdate'
       responses:
         "204":
           description: No Content
@@ -1073,14 +1073,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.SessionFinish'
+          $ref: '#/definitions/app.SessionFinish'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.Session'
+            $ref: '#/definitions/app.Session'
       security:
       - BearerAuth: []
       summary: Finalizar sessão
@@ -1101,14 +1101,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.SessionSetCreate'
+          $ref: '#/definitions/app.SessionSetCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.SessionSet'
+            $ref: '#/definitions/app.SessionSet'
       security:
       - BearerAuth: []
       summary: Registrar série executada
@@ -1147,14 +1147,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.WorkoutUpdate'
+          $ref: '#/definitions/app.WorkoutUpdate'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/domain.WorkoutDetail'
+            $ref: '#/definitions/app.WorkoutDetail'
       security:
       - BearerAuth: []
       summary: Editar treino
@@ -1175,14 +1175,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.WorkoutExerciseCreate'
+          $ref: '#/definitions/app.WorkoutExerciseCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.WorkoutExercise'
+            $ref: '#/definitions/app.WorkoutExercise'
       security:
       - BearerAuth: []
       summary: Adicionar exercício planejado ao treino
@@ -1203,14 +1203,14 @@ paths:
         name: data
         required: true
         schema:
-          $ref: '#/definitions/domain.SessionCreate'
+          $ref: '#/definitions/app.SessionCreate'
       produces:
       - application/json
       responses:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/domain.Session'
+            $ref: '#/definitions/app.Session'
       security:
       - BearerAuth: []
       summary: Iniciar sessão de treino

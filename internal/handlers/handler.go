@@ -3,7 +3,7 @@ package handlers
 import (
 	"net/http"
 
-	"main/internal/domain"
+	"main/internal/app"
 
 	"github.com/gorilla/mux"
 	httpSwagger "github.com/swaggo/http-swagger/v2"
@@ -15,14 +15,23 @@ type Options struct {
 }
 
 type Handler struct {
-	service *domain.Service
+	auth    *app.AuthService
+	catalog *app.CatalogService
+	logbook *app.LogbookService
+	plan    *app.PlanService
 	options Options
 }
 
 type errorHandlerFunc func(w http.ResponseWriter, r *http.Request) error
 
-func New(service *domain.Service, options Options) *Handler {
-	return &Handler{service: service, options: options}
+func New(services app.Services, options Options) *Handler {
+	return &Handler{
+		auth:    services.Auth,
+		catalog: services.Catalog,
+		logbook: services.Logbook,
+		plan:    services.Plan,
+		options: options,
+	}
 }
 
 func (h *Handler) Routes() http.Handler {

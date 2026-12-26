@@ -1,4 +1,4 @@
-package domain
+package app
 
 import (
 	"context"
@@ -9,6 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 )
+
+type LogbookService struct {
+	base
+}
 
 type SessionCreate struct {
 	StartedAt *time.Time `json:"started_at"`
@@ -54,7 +58,7 @@ type SessionSet struct {
 	WorkoutExerciseID *int32   `json:"workout_exercise_id"`
 }
 
-func (s *Service) StartSession(ctx context.Context, userID, workoutID int32, in SessionCreate) (Session, error) {
+func (s *LogbookService) StartSession(ctx context.Context, userID, workoutID int32, in SessionCreate) (Session, error) {
 	var session Session
 	err := s.inTx(ctx, func(q *db.Queries) error {
 		if _, err := q.LockWorkout(ctx, db.LockWorkoutParams{ID: workoutID, AuthorID: userID}); err != nil {
@@ -75,7 +79,7 @@ func (s *Service) StartSession(ctx context.Context, userID, workoutID int32, in 
 	return session, nil
 }
 
-func (s *Service) FinishSession(ctx context.Context, userID, sessionID int32, in SessionFinish) (Session, error) {
+func (s *LogbookService) FinishSession(ctx context.Context, userID, sessionID int32, in SessionFinish) (Session, error) {
 	row, err := s.queries.FinishSession(ctx, db.FinishSessionParams{ID: sessionID, UserID: userID, FinishedAt: in.FinishedAt})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, s.finishedOrMissing(ctx, userID, sessionID)
@@ -86,7 +90,7 @@ func (s *Service) FinishSession(ctx context.Context, userID, sessionID int32, in
 	return Session(row), nil
 }
 
-func (s *Service) LogSessionSet(ctx context.Context, userID, sessionID int32, in SessionSetCreate) (SessionSet, error) {
+func (s *LogbookService) LogSessionSet(ctx context.Context, userID, sessionID int32, in SessionSetCreate) (SessionSet, error) {
 	var logged SessionSet
 	err := s.inTx(ctx, func(q *db.Queries) error {
 		session, err := q.GetSession(ctx, db.GetSessionParams{ID: sessionID, UserID: userID})
@@ -123,7 +127,7 @@ func (s *Service) LogSessionSet(ctx context.Context, userID, sessionID int32, in
 	return logged, nil
 }
 
-func (s *Service) checkPlannedExercise(ctx context.Context, q *db.Queries, workoutID *int32, in SessionSetCreate) error {
+func (s *LogbookService) checkPlannedExercise(ctx context.Context, q *db.Queries, workoutID *int32, in SessionSetCreate) error {
 	if workoutID == nil {
 		return s.workoutExerciseMismatch(*in.WorkoutExerciseID)
 	}
@@ -140,17 +144,13 @@ func (s *Service) checkPlannedExercise(ctx context.Context, q *db.Queries, worko
 	return nil
 }
 
-func (s *Service) finishedOrMissing(ctx context.Context, userID, sessionID int32) error {
+func (s *LogbookService) finishedOrMissing(ctx context.Context, userID, sessionID int32) error {
 	if _, err := s.queries.GetSession(ctx, db.GetSessionParams{ID: sessionID, UserID: userID}); err != nil {
 		return s.translate(err)
 	}
 	return s.sessionFinished()
 }
 
-func (s *Service) sessionFinished() error {
+func (s *LogbookService) sessionFinished() error {
 	return ErrConflict.New("session_finished", "session is already finished")
-}
-
-func (s *Service) workoutExerciseMismatch(workoutExerciseID int32) error {
-	return ErrInvalidInput.New("workout_exercise_mismatch", "workout exercise %d does not belong to this workout", workoutExerciseID)
 }

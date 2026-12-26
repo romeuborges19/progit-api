@@ -1,25 +1,20 @@
 package main
 
 import (
-	"cmp"
 	"context"
-	"errors"
-	"io/fs"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
 	_ "main/docs"
+	"main/internal/app"
+	"main/internal/config"
 	"main/internal/db"
-	"main/internal/domain"
 	"main/internal/handlers"
-
-	"github.com/joho/godotenv"
 )
 
 // @title           Periodization API
@@ -36,55 +31,45 @@ import (
 // @externalDocs.description  OpenAPI
 // @externalDocs.url          https://swagger.io/resources/open-api/
 func main() {
-	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		log.Fatal("loading .env: ", err)
-	}
-
-	jwtSecret := os.Getenv("JWT_SECRET")
-	if len(jwtSecret) < 32 {
-		log.Fatal("JWT_SECRET must be set with at least 32 bytes")
-	}
-	swagger, err := strconv.ParseBool(cmp.Or(os.Getenv("SWAGGER_ENABLED"), "true"))
-	if err != nil {
-		log.Fatal("SWAGGER_ENABLED must be true or false: ", err)
-	}
-	options := handlers.Options{
-		AllowedOrigins: strings.Split(strings.ReplaceAll(cmp.Or(os.Getenv("CORS_ALLOWED_ORIGINS"), "*"), " ", ""), ","),
-		Swagger:        swagger,
-	}
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	context.AfterFunc(ctx, stop)
 
-	dbConfig := db.Config{
-		Host:     os.Getenv("DB_HOST"),
-		Port:     cmp.Or(os.Getenv("DB_PORT"), "5432"),
-		User:     os.Getenv("DB_USER"),
-		Password: os.Getenv("DB_PASSWORD"),
-		Name:     os.Getenv("DB_NAME"),
-		SSLMode:  cmp.Or(os.Getenv("DB_SSLMODE"), "prefer"),
+	if err := run(ctx); err != nil {
+		log.Fatal(err)
 	}
+}
+
+func run(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
 	connectCtx, cancelConnect := context.WithTimeout(ctx, 10*time.Second)
-	pool, err := db.Connect(connectCtx, dbConfig.URL())
+	pool, err := db.Connect(connectCtx, cfg.DB.URL())
 	cancelConnect()
 	if err != nil {
-		log.Fatal("connecting to database: ", err)
+		return fmt.Errorf("connecting to database: %w", err)
 	}
 	defer pool.Close()
 
-	service, err := domain.NewService(pool, []byte(jwtSecret))
+	services, err := app.New(pool, cfg.App)
 	if err != nil {
-		log.Fatal("creating service: ", err)
+		return fmt.Errorf("creating services: %w", err)
 	}
 
-	server := &http.Server{
+	return serve(ctx, &http.Server{
 		Addr:              ":8082",
-		Handler:           handlers.New(service, options).Routes(),
+		Handler:           handlers.New(services, cfg.HTTP).Routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
-	}
+	})
+}
+
+func serve(ctx context.Context, server *http.Server) error {
 	serverErr := make(chan error, 1)
 	go func() {
 		serverErr <- server.ListenAndServe()
@@ -93,14 +78,14 @@ func main() {
 
 	select {
 	case err := <-serverErr:
-		log.Fatal(err)
+		return err
 	case <-ctx.Done():
 	}
-	stop()
 
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelShutdown()
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Println("shutting down:", err)
+		return fmt.Errorf("shutting down: %w", err)
 	}
+	return nil
 }

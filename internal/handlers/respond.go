@@ -8,19 +8,19 @@ import (
 	"net/http"
 	"strconv"
 
-	"main/internal/domain"
+	"main/internal/app"
 
 	"github.com/gorilla/mux"
 )
 
 const maxBodyBytes = 1 << 20
 
-var statusByKind = map[domain.Kind]int{
-	domain.ErrNotFound:     http.StatusNotFound,
-	domain.ErrInvalidInput: http.StatusBadRequest,
-	domain.ErrConflict:     http.StatusConflict,
-	domain.ErrUnauthorized: http.StatusUnauthorized,
-	domain.ErrTooLarge:     http.StatusRequestEntityTooLarge,
+var statusByKind = map[app.Kind]int{
+	app.ErrNotFound:     http.StatusNotFound,
+	app.ErrInvalidInput: http.StatusBadRequest,
+	app.ErrConflict:     http.StatusConflict,
+	app.ErrUnauthorized: http.StatusUnauthorized,
+	app.ErrTooLarge:     http.StatusRequestEntityTooLarge,
 }
 
 type errorBody struct {
@@ -41,10 +41,10 @@ func (h *Handler) writeJSON(w http.ResponseWriter, status int, body any) {
 }
 
 func (h *Handler) writeError(w http.ResponseWriter, err error) {
-	var domainErr *domain.Error
-	if errors.As(err, &domainErr) {
-		if status, ok := statusByKind[domainErr.Kind]; ok {
-			h.writeJSON(w, status, errorBody{Error: domainErr.Message, Code: domainErr.Code})
+	var appErr *app.Error
+	if errors.As(err, &appErr) {
+		if status, ok := statusByKind[appErr.Kind]; ok {
+			h.writeJSON(w, status, errorBody{Error: appErr.Message, Code: appErr.Code})
 			return
 		}
 	}
@@ -66,9 +66,9 @@ func (h *Handler) decode(w http.ResponseWriter, r *http.Request, target any) err
 	case err == nil, errors.Is(err, io.EOF):
 		return nil
 	case errors.As(err, &tooLarge):
-		return domain.ErrTooLarge.New("body_too_large", "request body must have at most %d bytes", tooLarge.Limit)
+		return app.ErrTooLarge.New("body_too_large", "request body must have at most %d bytes", tooLarge.Limit)
 	}
-	return domain.ErrInvalidInput.New("invalid_json", "invalid JSON body: %v", err)
+	return app.ErrInvalidInput.New("invalid_json", "invalid JSON body: %v", err)
 }
 
 func (h *Handler) pathIDs(r *http.Request, names ...string) ([]int32, error) {
@@ -77,7 +77,7 @@ func (h *Handler) pathIDs(r *http.Request, names ...string) ([]int32, error) {
 	for _, name := range names {
 		id, err := strconv.ParseInt(vars[name], 10, 32)
 		if err != nil || id <= 0 {
-			return nil, domain.ErrInvalidInput.New("invalid_path_id", "invalid %s", name)
+			return nil, app.ErrInvalidInput.New("invalid_path_id", "invalid %s", name)
 		}
 		ids = append(ids, int32(id))
 	}

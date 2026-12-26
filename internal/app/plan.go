@@ -1,4 +1,4 @@
-package domain
+package app
 
 import (
 	"context"
@@ -9,6 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 )
+
+type PlanService struct {
+	base
+}
 
 type ProgramCreate struct {
 	Name string `json:"name"`
@@ -120,7 +124,7 @@ func (in WorkoutExerciseCreate) updateParams(id, workoutID int32) db.UpdateWorko
 	}
 }
 
-func (s *Service) ListPrograms(ctx context.Context, userID int32) ([]ProgramSummary, error) {
+func (s *PlanService) ListPrograms(ctx context.Context, userID int32) ([]ProgramSummary, error) {
 	rows, err := s.queries.ListPrograms(ctx, userID)
 	if err != nil {
 		return nil, s.translate(err)
@@ -137,7 +141,7 @@ func (s *Service) ListPrograms(ctx context.Context, userID int32) ([]ProgramSumm
 	return programs, nil
 }
 
-func (s *Service) CreateProgram(ctx context.Context, userID int32, in ProgramCreate) (Program, error) {
+func (s *PlanService) CreateProgram(ctx context.Context, userID int32, in ProgramCreate) (Program, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return Program{}, err
 	}
@@ -148,7 +152,7 @@ func (s *Service) CreateProgram(ctx context.Context, userID int32, in ProgramCre
 	return Program(row), nil
 }
 
-func (s *Service) RenameProgram(ctx context.Context, userID, programID int32, in NameUpdate) (Program, error) {
+func (s *PlanService) RenameProgram(ctx context.Context, userID, programID int32, in NameUpdate) (Program, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return Program{}, err
 	}
@@ -159,11 +163,11 @@ func (s *Service) RenameProgram(ctx context.Context, userID, programID int32, in
 	return Program(row), nil
 }
 
-func (s *Service) DeleteProgram(ctx context.Context, userID, programID int32) error {
+func (s *PlanService) DeleteProgram(ctx context.Context, userID, programID int32) error {
 	return s.requireDeleted(s.queries.DeleteProgram(ctx, db.DeleteProgramParams{ID: programID, AuthorID: userID}))
 }
 
-func (s *Service) CreateTrainingBlock(ctx context.Context, userID, programID int32, in TrainingBlockCreate) (TrainingBlock, error) {
+func (s *PlanService) CreateTrainingBlock(ctx context.Context, userID, programID int32, in TrainingBlockCreate) (TrainingBlock, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return TrainingBlock{}, err
 	}
@@ -184,7 +188,7 @@ func (s *Service) CreateTrainingBlock(ctx context.Context, userID, programID int
 	return created, nil
 }
 
-func (s *Service) RenameTrainingBlock(ctx context.Context, userID, programID, blockID int32, in NameUpdate) (TrainingBlock, error) {
+func (s *PlanService) RenameTrainingBlock(ctx context.Context, userID, programID, blockID int32, in NameUpdate) (TrainingBlock, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return TrainingBlock{}, err
 	}
@@ -210,7 +214,7 @@ func (s *Service) RenameTrainingBlock(ctx context.Context, userID, programID, bl
 	return renamed, nil
 }
 
-func (s *Service) DeleteTrainingBlock(ctx context.Context, userID, programID, blockID int32) error {
+func (s *PlanService) DeleteTrainingBlock(ctx context.Context, userID, programID, blockID int32) error {
 	return s.requireDeleted(s.queries.DeleteTrainingBlock(ctx, db.DeleteTrainingBlockParams{
 		BlockID:   blockID,
 		ProgramID: programID,
@@ -218,7 +222,7 @@ func (s *Service) DeleteTrainingBlock(ctx context.Context, userID, programID, bl
 	}))
 }
 
-func (s *Service) ReorderTrainingBlocks(ctx context.Context, userID, programID int32, in OrderUpdate) error {
+func (s *PlanService) ReorderTrainingBlocks(ctx context.Context, userID, programID int32, in OrderUpdate) error {
 	return s.reorder(ctx, in.IDs, func(q *db.Queries) ([]int32, error) {
 		program, err := q.LockProgram(ctx, db.LockProgramParams{ID: programID, AuthorID: userID})
 		if err != nil {
@@ -230,7 +234,7 @@ func (s *Service) ReorderTrainingBlocks(ctx context.Context, userID, programID i
 	})
 }
 
-func (s *Service) CreateTrainingWeek(ctx context.Context, userID, programID, blockID int32, in TrainingWeekCreate) (TrainingWeek, error) {
+func (s *PlanService) CreateTrainingWeek(ctx context.Context, userID, programID, blockID int32, in TrainingWeekCreate) (TrainingWeek, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return TrainingWeek{}, err
 	}
@@ -255,7 +259,7 @@ func (s *Service) CreateTrainingWeek(ctx context.Context, userID, programID, blo
 	return created, nil
 }
 
-func (s *Service) RenameTrainingWeek(ctx context.Context, userID, programID, blockID, weekID int32, in NameUpdate) (TrainingWeek, error) {
+func (s *PlanService) RenameTrainingWeek(ctx context.Context, userID, programID, blockID, weekID int32, in NameUpdate) (TrainingWeek, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return TrainingWeek{}, err
 	}
@@ -282,7 +286,7 @@ func (s *Service) RenameTrainingWeek(ctx context.Context, userID, programID, blo
 	return renamed, nil
 }
 
-func (s *Service) ReorderTrainingWeeks(ctx context.Context, userID, programID, blockID int32, in OrderUpdate) error {
+func (s *PlanService) ReorderTrainingWeeks(ctx context.Context, userID, programID, blockID int32, in OrderUpdate) error {
 	return s.reorder(ctx, in.IDs, func(q *db.Queries) ([]int32, error) {
 		block, err := q.LockTrainingBlockInProgram(ctx, db.LockTrainingBlockInProgramParams{
 			BlockID:   blockID,
@@ -298,7 +302,7 @@ func (s *Service) ReorderTrainingWeeks(ctx context.Context, userID, programID, b
 	})
 }
 
-func (s *Service) ReorderWorkouts(ctx context.Context, userID, programID, blockID, weekID int32, in OrderUpdate) error {
+func (s *PlanService) ReorderWorkouts(ctx context.Context, userID, programID, blockID, weekID int32, in OrderUpdate) error {
 	return s.reorder(ctx, in.IDs, func(q *db.Queries) ([]int32, error) {
 		week, err := q.LockTrainingWeekInBlock(ctx, db.LockTrainingWeekInBlockParams{
 			WeekID:    weekID,
@@ -315,7 +319,7 @@ func (s *Service) ReorderWorkouts(ctx context.Context, userID, programID, blockI
 	})
 }
 
-func (s *Service) reorder(ctx context.Context, ids []int32, lockChildren func(q *db.Queries) ([]int32, error), apply func(q *db.Queries) error) error {
+func (s *PlanService) reorder(ctx context.Context, ids []int32, lockChildren func(q *db.Queries) ([]int32, error), apply func(q *db.Queries) error) error {
 	requested := make(map[int32]bool, len(ids))
 	for _, id := range ids {
 		if requested[id] {
@@ -341,7 +345,7 @@ func (s *Service) reorder(ctx context.Context, ids []int32, lockChildren func(q 
 	return nil
 }
 
-func (s *Service) toTrainingBlock(row db.LockTrainingBlockInProgramRow) TrainingBlock {
+func (s *PlanService) toTrainingBlock(row db.LockTrainingBlockInProgramRow) TrainingBlock {
 	return TrainingBlock{
 		ID:         row.ID,
 		Name:       row.Name,
@@ -350,7 +354,7 @@ func (s *Service) toTrainingBlock(row db.LockTrainingBlockInProgramRow) Training
 	}
 }
 
-func (s *Service) toTrainingWeek(row db.LockTrainingWeekInBlockRow) TrainingWeek {
+func (s *PlanService) toTrainingWeek(row db.LockTrainingWeekInBlockRow) TrainingWeek {
 	return TrainingWeek{
 		ID:        row.ID,
 		Name:      row.Name,
@@ -364,7 +368,7 @@ func (s *Service) toTrainingWeek(row db.LockTrainingWeekInBlockRow) TrainingWeek
 	}
 }
 
-func (s *Service) CreateWorkout(ctx context.Context, userID, programID, blockID, weekID int32, in WorkoutCreate) (Workout, error) {
+func (s *PlanService) CreateWorkout(ctx context.Context, userID, programID, blockID, weekID int32, in WorkoutCreate) (Workout, error) {
 	if err := s.validateWorkoutCreate(&in); err != nil {
 		return Workout{}, err
 	}
@@ -410,7 +414,7 @@ func (s *Service) CreateWorkout(ctx context.Context, userID, programID, blockID,
 	return created, nil
 }
 
-func (s *Service) validateWorkoutCreate(in *WorkoutCreate) error {
+func (s *PlanService) validateWorkoutCreate(in *WorkoutCreate) error {
 	if err := s.requireName(&in.Name); err != nil {
 		return err
 	}
@@ -423,7 +427,7 @@ func (s *Service) validateWorkoutCreate(in *WorkoutCreate) error {
 	return nil
 }
 
-func (s *Service) AddWorkoutExercise(ctx context.Context, userID, workoutID int32, in WorkoutExerciseCreate) (WorkoutExercise, error) {
+func (s *PlanService) AddWorkoutExercise(ctx context.Context, userID, workoutID int32, in WorkoutExerciseCreate) (WorkoutExercise, error) {
 	var planned WorkoutExercise
 	err := s.inTx(ctx, func(q *db.Queries) error {
 		if _, err := q.LockWorkout(ctx, db.LockWorkoutParams{ID: workoutID, AuthorID: userID}); err != nil {
@@ -477,7 +481,7 @@ type WorkoutExerciseDetail struct {
 	RIR           *float64 `json:"rir"`
 }
 
-func (s *Service) GetProgramDetail(ctx context.Context, userID, programID int32) (ProgramDetail, error) {
+func (s *PlanService) GetProgramDetail(ctx context.Context, userID, programID int32) (ProgramDetail, error) {
 	var detail ProgramDetail
 	err := s.inReadSnapshot(ctx, func(q *db.Queries) error {
 		program, err := q.GetProgram(ctx, db.GetProgramParams{ID: programID, AuthorID: userID})
@@ -494,7 +498,7 @@ func (s *Service) GetProgramDetail(ctx context.Context, userID, programID int32)
 	return detail, nil
 }
 
-func (s *Service) loadBlocks(ctx context.Context, q *db.Queries, programID int32, blockID *int32) ([]TrainingBlockDetail, error) {
+func (s *PlanService) loadBlocks(ctx context.Context, q *db.Queries, programID int32, blockID *int32) ([]TrainingBlockDetail, error) {
 	blocks, err := q.ListProgramBlocks(ctx, db.ListProgramBlocksParams{ProgramID: programID, BlockID: blockID})
 	if err != nil {
 		return nil, err
@@ -514,7 +518,7 @@ func (s *Service) loadBlocks(ctx context.Context, q *db.Queries, programID int32
 	return s.assembleBlocks(blocks, weeks, workouts, exercises), nil
 }
 
-func (s *Service) assembleBlocks(
+func (s *PlanService) assembleBlocks(
 	blocks []db.TrainingBlock,
 	weeks []db.TrainingWeek,
 	workouts []db.Workout,
@@ -580,7 +584,7 @@ type TrainingWeekCopy struct {
 	NewTrainingBlock *TrainingBlockCreate `json:"new_training_block"`
 }
 
-func (s *Service) UpdateWorkout(ctx context.Context, userID, workoutID int32, in WorkoutUpdate) (WorkoutDetail, error) {
+func (s *PlanService) UpdateWorkout(ctx context.Context, userID, workoutID int32, in WorkoutUpdate) (WorkoutDetail, error) {
 	if err := s.validateWorkoutUpdate(&in); err != nil {
 		return WorkoutDetail{}, err
 	}
@@ -608,7 +612,7 @@ func (s *Service) UpdateWorkout(ctx context.Context, userID, workoutID int32, in
 	return detail, nil
 }
 
-func (s *Service) validateWorkoutUpdate(in *WorkoutUpdate) error {
+func (s *PlanService) validateWorkoutUpdate(in *WorkoutUpdate) error {
 	if err := s.requireName(&in.Name); err != nil {
 		return err
 	}
@@ -638,11 +642,11 @@ func (seen exerciseOrders) add(order int32) error {
 	return nil
 }
 
-func (s *Service) DeleteWorkout(ctx context.Context, userID, workoutID int32) error {
+func (s *PlanService) DeleteWorkout(ctx context.Context, userID, workoutID int32) error {
 	return s.requireDeleted(s.queries.DeleteWorkout(ctx, db.DeleteWorkoutParams{ID: workoutID, AuthorID: userID}))
 }
 
-func (s *Service) DeleteTrainingWeek(ctx context.Context, userID, programID, blockID, weekID int32) error {
+func (s *PlanService) DeleteTrainingWeek(ctx context.Context, userID, programID, blockID, weekID int32) error {
 	return s.requireDeleted(s.queries.DeleteTrainingWeek(ctx, db.DeleteTrainingWeekParams{
 		WeekID:    weekID,
 		BlockID:   blockID,
@@ -651,7 +655,7 @@ func (s *Service) DeleteTrainingWeek(ctx context.Context, userID, programID, blo
 	}))
 }
 
-func (s *Service) requireDeleted(deleted int64, err error) error {
+func (s *PlanService) requireDeleted(deleted int64, err error) error {
 	if err != nil {
 		return s.translate(err)
 	}
@@ -661,7 +665,7 @@ func (s *Service) requireDeleted(deleted int64, err error) error {
 	return nil
 }
 
-func (s *Service) CopyTrainingWeek(ctx context.Context, userID, programID, blockID, weekID int32, in TrainingWeekCopy) (TrainingBlockDetail, error) {
+func (s *PlanService) CopyTrainingWeek(ctx context.Context, userID, programID, blockID, weekID int32, in TrainingWeekCopy) (TrainingBlockDetail, error) {
 	if err := s.validateWeekCopy(&in); err != nil {
 		return TrainingBlockDetail{}, err
 	}
@@ -699,7 +703,7 @@ func (s *Service) CopyTrainingWeek(ctx context.Context, userID, programID, block
 	return copied, nil
 }
 
-func (s *Service) CopyTrainingBlock(ctx context.Context, userID, programID, blockID int32, in TrainingBlockCopy) (TrainingBlockDetail, error) {
+func (s *PlanService) CopyTrainingBlock(ctx context.Context, userID, programID, blockID int32, in TrainingBlockCopy) (TrainingBlockDetail, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return TrainingBlockDetail{}, err
 	}
@@ -746,7 +750,7 @@ func (s *Service) CopyTrainingBlock(ctx context.Context, userID, programID, bloc
 	return copied, nil
 }
 
-func (s *Service) loadBlock(ctx context.Context, q *db.Queries, programID, blockID int32) (TrainingBlockDetail, error) {
+func (s *PlanService) loadBlock(ctx context.Context, q *db.Queries, programID, blockID int32) (TrainingBlockDetail, error) {
 	blocks, err := s.loadBlocks(ctx, q, programID, &blockID)
 	if err != nil {
 		return TrainingBlockDetail{}, err
@@ -757,7 +761,7 @@ func (s *Service) loadBlock(ctx context.Context, q *db.Queries, programID, block
 	return blocks[0], nil
 }
 
-func (s *Service) validateWeekCopy(in *TrainingWeekCopy) error {
+func (s *PlanService) validateWeekCopy(in *TrainingWeekCopy) error {
 	if err := s.requireName(&in.Name); err != nil {
 		return err
 	}
@@ -770,7 +774,7 @@ func (s *Service) validateWeekCopy(in *TrainingWeekCopy) error {
 	return nil
 }
 
-func (s *Service) copyTarget(ctx context.Context, q *db.Queries, userID, programID, sourceBlockID int32, in TrainingWeekCopy) (int32, error) {
+func (s *PlanService) copyTarget(ctx context.Context, q *db.Queries, userID, programID, sourceBlockID int32, in TrainingWeekCopy) (int32, error) {
 	if in.NewTrainingBlock != nil {
 		program, err := q.LockProgram(ctx, db.LockProgramParams{ID: programID, AuthorID: userID})
 		if err != nil {
@@ -795,7 +799,7 @@ func (s *Service) copyTarget(ctx context.Context, q *db.Queries, userID, program
 	return target.ID, err
 }
 
-func (s *Service) copyWorkouts(ctx context.Context, q *db.Queries, sourceWeekID, targetWeekID int32) error {
+func (s *PlanService) copyWorkouts(ctx context.Context, q *db.Queries, sourceWeekID, targetWeekID int32) error {
 	workouts, err := q.ListWeekWorkouts(ctx, sourceWeekID)
 	if err != nil {
 		return err
@@ -820,7 +824,7 @@ func (s *Service) copyWorkouts(ctx context.Context, q *db.Queries, sourceWeekID,
 	return nil
 }
 
-func (s *Service) replaceWorkoutExercises(ctx context.Context, q *db.Queries, workoutID int32, items []WorkoutExerciseUpdate) error {
+func (s *PlanService) replaceWorkoutExercises(ctx context.Context, q *db.Queries, workoutID int32, items []WorkoutExerciseUpdate) error {
 	existing, err := q.ListWorkoutExercises(ctx, workoutID)
 	if err != nil {
 		return err
@@ -856,7 +860,7 @@ func (s *Service) replaceWorkoutExercises(ctx context.Context, q *db.Queries, wo
 	return nil
 }
 
-func (s *Service) saveWorkoutExercise(ctx context.Context, q *db.Queries, workoutID int32, item WorkoutExerciseUpdate, keep []int32) error {
+func (s *PlanService) saveWorkoutExercise(ctx context.Context, q *db.Queries, workoutID int32, item WorkoutExerciseUpdate, keep []int32) error {
 	if item.ID == nil || !slices.Contains(keep, *item.ID) {
 		_, err := q.CreateWorkoutExercise(ctx, item.createParams(workoutID))
 		return err
@@ -868,7 +872,7 @@ func (s *Service) saveWorkoutExercise(ctx context.Context, q *db.Queries, workou
 	return err
 }
 
-func (s *Service) loadWorkoutDetail(ctx context.Context, q *db.Queries, workout db.Workout) (WorkoutDetail, error) {
+func (s *PlanService) loadWorkoutDetail(ctx context.Context, q *db.Queries, workout db.Workout) (WorkoutDetail, error) {
 	rows, err := q.ListWorkoutExerciseDetails(ctx, workout.ID)
 	if err != nil {
 		return WorkoutDetail{}, err
@@ -880,7 +884,7 @@ func (s *Service) loadWorkoutDetail(ctx context.Context, q *db.Queries, workout 
 	return WorkoutDetail{ID: workout.ID, Name: workout.Name, Focus: workout.Focus, WorkoutOrder: workout.WorkoutOrder, Exercises: exercises}, nil
 }
 
-func (s *Service) toWorkoutExerciseDetail(planned db.WorkoutExercise, exerciseName string) WorkoutExerciseDetail {
+func (s *PlanService) toWorkoutExerciseDetail(planned db.WorkoutExercise, exerciseName string) WorkoutExerciseDetail {
 	return WorkoutExerciseDetail{
 		ID:            planned.ID,
 		Exercise:      Exercise{ID: planned.ExerciseID, Name: exerciseName},

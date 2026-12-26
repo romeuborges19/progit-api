@@ -6,25 +6,25 @@ import (
 	"strings"
 	"testing"
 
-	"main/internal/domain"
+	"main/internal/app"
 )
 
 type planFixture struct {
-	program  domain.Program
-	block    domain.TrainingBlock
-	week     domain.TrainingWeek
-	workout  domain.Workout
-	exercise domain.Exercise
+	program  app.Program
+	block    app.TrainingBlock
+	week     app.TrainingWeek
+	workout  app.Workout
+	exercise app.Exercise
 }
 
 func (c apiClient) seedPlan() planFixture {
 	c.t.Helper()
 	var f planFixture
-	c.call(http.MethodPost, "/program", domain.ProgramCreate{Name: "P1"}, http.StatusCreated, &f.program)
-	c.call(http.MethodPost, "/program/1/training-block", domain.TrainingBlockCreate{Name: "B1"}, http.StatusCreated, &f.block)
-	c.call(http.MethodPost, "/program/1/training-block/1/week", domain.TrainingWeekCreate{Name: "S1"}, http.StatusCreated, &f.week)
-	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", domain.WorkoutCreate{Name: "A", Focus: "Upper"}, http.StatusCreated, &f.workout)
-	c.call(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "Supino"}, http.StatusCreated, &f.exercise)
+	c.call(http.MethodPost, "/program", app.ProgramCreate{Name: "P1"}, http.StatusCreated, &f.program)
+	c.call(http.MethodPost, "/program/1/training-block", app.TrainingBlockCreate{Name: "B1"}, http.StatusCreated, &f.block)
+	c.call(http.MethodPost, "/program/1/training-block/1/week", app.TrainingWeekCreate{Name: "S1"}, http.StatusCreated, &f.week)
+	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", app.WorkoutCreate{Name: "A", Focus: "Upper"}, http.StatusCreated, &f.workout)
+	c.call(http.MethodPost, "/exercise", app.ExerciseCreate{Name: "Supino"}, http.StatusCreated, &f.exercise)
 	return f
 }
 
@@ -37,25 +37,25 @@ func TestPlanHierarchy(t *testing.T) {
 		t.Fatalf("workout = %+v", f.workout)
 	}
 
-	c.call(http.MethodPost, "/program", domain.ProgramCreate{Name: "P2"}, http.StatusCreated, nil)
-	c.call(http.MethodPost, "/program/2/training-block/1/week", domain.TrainingWeekCreate{Name: "S"}, http.StatusNotFound, nil)
-	c.call(http.MethodPost, "/program/2/training-block/1/week/1/workout", domain.WorkoutCreate{Name: "W"}, http.StatusNotFound, nil)
-	c.call(http.MethodPost, "/program/1/training-block/1/week/9/workout", domain.WorkoutCreate{Name: "W"}, http.StatusNotFound, nil)
+	c.call(http.MethodPost, "/program", app.ProgramCreate{Name: "P2"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program/2/training-block/1/week", app.TrainingWeekCreate{Name: "S"}, http.StatusNotFound, nil)
+	c.call(http.MethodPost, "/program/2/training-block/1/week/1/workout", app.WorkoutCreate{Name: "W"}, http.StatusNotFound, nil)
+	c.call(http.MethodPost, "/program/1/training-block/1/week/9/workout", app.WorkoutCreate{Name: "W"}, http.StatusNotFound, nil)
 }
 
 func TestProgramDetail(t *testing.T) {
 	c := env.client(t)
 	f := c.seedPlan()
-	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", domain.WorkoutCreate{Name: "B"}, http.StatusCreated, nil)
-	c.call(http.MethodPost, "/program/1/training-block", domain.TrainingBlockCreate{Name: "B2"}, http.StatusCreated, nil)
-	for _, planned := range []domain.WorkoutExerciseCreate{
+	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", app.WorkoutCreate{Name: "B"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program/1/training-block", app.TrainingBlockCreate{Name: "B2"}, http.StatusCreated, nil)
+	for _, planned := range []app.WorkoutExerciseCreate{
 		{ExerciseID: f.exercise.ID, ExerciseOrder: 2, Sets: 3, Reps: 10},
 		{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 4, Reps: 8},
 	} {
 		c.call(http.MethodPost, "/workout/1/exercise", planned, http.StatusCreated, nil)
 	}
 
-	var detail domain.ProgramDetail
+	var detail app.ProgramDetail
 	c.call(http.MethodGet, "/program/1", nil, http.StatusOK, &detail)
 	if detail.ID != f.program.ID || detail.Name != "P1" || detail.AuthorID != 1 || len(detail.TrainingBlocks) != 2 {
 		t.Fatalf("detail = %+v", detail)
@@ -89,17 +89,17 @@ func TestProgramDetail(t *testing.T) {
 func TestListProgramsCountsChildren(t *testing.T) {
 	c := env.client(t)
 	c.seedPlan()
-	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", domain.WorkoutCreate{Name: "B"}, http.StatusCreated, nil)
-	c.call(http.MethodPost, "/program/1/training-block/1/week", domain.TrainingWeekCreate{Name: "S2"}, http.StatusCreated, nil)
-	c.call(http.MethodPost, "/program/1/training-block", domain.TrainingBlockCreate{Name: "B2"}, http.StatusCreated, nil)
-	c.call(http.MethodPost, "/program", domain.ProgramCreate{Name: "Vazio"}, http.StatusCreated, nil)
-	env.signedUp(t, "bob").call(http.MethodPost, "/program", domain.ProgramCreate{Name: "Outro"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", app.WorkoutCreate{Name: "B"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program/1/training-block/1/week", app.TrainingWeekCreate{Name: "S2"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program/1/training-block", app.TrainingBlockCreate{Name: "B2"}, http.StatusCreated, nil)
+	c.call(http.MethodPost, "/program", app.ProgramCreate{Name: "Vazio"}, http.StatusCreated, nil)
+	env.signedUp(t, "bob").call(http.MethodPost, "/program", app.ProgramCreate{Name: "Outro"}, http.StatusCreated, nil)
 
-	var programs []domain.ProgramSummary
+	var programs []app.ProgramSummary
 	resp := c.call(http.MethodGet, "/program", nil, http.StatusOK, &programs)
-	want := []domain.ProgramSummary{
-		{Program: domain.Program{ID: 1, Name: "P1", AuthorID: 1}, BlockCount: 2, WeekCount: 2, WorkoutCount: 2},
-		{Program: domain.Program{ID: 2, Name: "Vazio", AuthorID: 1}},
+	want := []app.ProgramSummary{
+		{Program: app.Program{ID: 1, Name: "P1", AuthorID: 1}, BlockCount: 2, WeekCount: 2, WorkoutCount: 2},
+		{Program: app.Program{ID: 2, Name: "Vazio", AuthorID: 1}},
 	}
 	if !slices.Equal(programs, want) {
 		t.Fatalf("programs = %+v, want %+v", programs, want)
@@ -112,15 +112,15 @@ func TestListProgramsCountsChildren(t *testing.T) {
 func TestCreateWorkoutWithExercises(t *testing.T) {
 	c := env.client(t)
 	f := c.seedPlan()
-	var row domain.Exercise
-	c.call(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "Remada"}, http.StatusCreated, &row)
+	var row app.Exercise
+	c.call(http.MethodPost, "/exercise", app.ExerciseCreate{Name: "Remada"}, http.StatusCreated, &row)
 	rpe := 8.0
 
-	var workout domain.Workout
-	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", domain.WorkoutCreate{
+	var workout app.Workout
+	c.call(http.MethodPost, "/program/1/training-block/1/week/1/workout", app.WorkoutCreate{
 		Name:  " B ",
 		Focus: "Pull",
-		Exercises: []domain.WorkoutExerciseCreate{
+		Exercises: []app.WorkoutExerciseCreate{
 			{ExerciseID: row.ID, ExerciseOrder: 2, Sets: 3, Reps: 10},
 			{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 4, Reps: 8, RPE: &rpe},
 		},
@@ -135,7 +135,7 @@ func TestCreateWorkoutWithExercises(t *testing.T) {
 		t.Fatalf("exercises = %+v", exercises)
 	}
 
-	var detail domain.ProgramDetail
+	var detail app.ProgramDetail
 	c.call(http.MethodGet, "/program/1", nil, http.StatusOK, &detail)
 	if got := detail.TrainingBlocks[0].TrainingWeeks[0].Workouts[1].Exercises; len(got) != 2 || got[0].ID != exercises[0].ID {
 		t.Fatalf("stored exercises = %+v, want %+v", got, exercises)
@@ -153,26 +153,26 @@ func TestCreateWorkoutWithInvalidExercisesRollsBack(t *testing.T) {
 	c := env.client(t)
 	f := c.seedPlan()
 	path := "/program/1/training-block/1/week/1/workout"
-	valid := domain.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 3, Reps: 5}
+	valid := app.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 3, Reps: 5}
 	cases := []struct {
 		name string
-		body domain.WorkoutCreate
+		body app.WorkoutCreate
 		want int
 		code string
 	}{
-		{"blank name", domain.WorkoutCreate{Name: " ", Exercises: []domain.WorkoutExerciseCreate{valid}}, http.StatusBadRequest, "name_required"},
-		{"duplicate order", domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid, valid}}, http.StatusBadRequest, "duplicate_exercise_order"},
-		{"unknown exercise", domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid, {ExerciseID: 999, ExerciseOrder: 2, Sets: 3, Reps: 5}}}, http.StatusBadRequest, "invalid_reference"},
-		{"zero sets", domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid, {ExerciseID: f.exercise.ID, ExerciseOrder: 2, Reps: 5}}}, http.StatusBadRequest, "check_violation"},
+		{"blank name", app.WorkoutCreate{Name: " ", Exercises: []app.WorkoutExerciseCreate{valid}}, http.StatusBadRequest, "name_required"},
+		{"duplicate order", app.WorkoutCreate{Name: "X", Exercises: []app.WorkoutExerciseCreate{valid, valid}}, http.StatusBadRequest, "duplicate_exercise_order"},
+		{"unknown exercise", app.WorkoutCreate{Name: "X", Exercises: []app.WorkoutExerciseCreate{valid, {ExerciseID: 999, ExerciseOrder: 2, Sets: 3, Reps: 5}}}, http.StatusBadRequest, "invalid_reference"},
+		{"zero sets", app.WorkoutCreate{Name: "X", Exercises: []app.WorkoutExerciseCreate{valid, {ExerciseID: f.exercise.ID, ExerciseOrder: 2, Reps: 5}}}, http.StatusBadRequest, "check_violation"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c.callError(http.MethodPost, path, tc.body, tc.want, tc.code)
 		})
 	}
-	env.signedUp(t, "bob").callError(http.MethodPost, path, domain.WorkoutCreate{Name: "X", Exercises: []domain.WorkoutExerciseCreate{valid}}, http.StatusNotFound, "not_found")
+	env.signedUp(t, "bob").callError(http.MethodPost, path, app.WorkoutCreate{Name: "X", Exercises: []app.WorkoutExerciseCreate{valid}}, http.StatusNotFound, "not_found")
 
-	var detail domain.ProgramDetail
+	var detail app.ProgramDetail
 	c.call(http.MethodGet, "/program/1", nil, http.StatusOK, &detail)
 	if workouts := detail.TrainingBlocks[0].TrainingWeeks[0].Workouts; len(workouts) != 1 || len(workouts[0].Exercises) != 0 {
 		t.Fatalf("rejected requests left %+v", workouts)
@@ -183,9 +183,9 @@ func TestWorkoutExercises(t *testing.T) {
 	c := env.client(t)
 	f := c.seedPlan()
 	rpe := 8.0
-	valid := domain.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 4, Reps: 8, RPE: &rpe}
+	valid := app.WorkoutExerciseCreate{ExerciseID: f.exercise.ID, ExerciseOrder: 1, Sets: 4, Reps: 8, RPE: &rpe}
 
-	var planned domain.WorkoutExercise
+	var planned app.WorkoutExercise
 	c.call(http.MethodPost, "/workout/1/exercise", valid, http.StatusCreated, &planned)
 	if planned.WorkoutID != f.workout.ID || planned.Sets != 4 || planned.Reps != 8 || planned.RPE == nil || *planned.RPE != 8 || planned.Weight != nil {
 		t.Fatalf("planned = %+v", planned)
@@ -196,16 +196,16 @@ func TestWorkoutExercises(t *testing.T) {
 	cases := []struct {
 		name string
 		path string
-		body domain.WorkoutExerciseCreate
+		body app.WorkoutExerciseCreate
 		want int
 		code string
 	}{
 		{"duplicate order", "/workout/1/exercise", valid, http.StatusConflict, "already_exists"},
-		{"zero sets", "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Reps: 5}, http.StatusBadRequest, "check_violation"},
-		{"zero reps", "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Sets: 3}, http.StatusBadRequest, "check_violation"},
-		{"rpe above 10", "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Sets: 3, Reps: 5, RPE: &badRPE}, http.StatusBadRequest, "check_violation"},
-		{"weight overflow", "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Sets: 3, Reps: 5, Weight: &tooHeavy}, http.StatusBadRequest, "value_out_of_range"},
-		{"unknown exercise", "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: 999, ExerciseOrder: 2, Sets: 3, Reps: 5}, http.StatusBadRequest, "invalid_reference"},
+		{"zero sets", "/workout/1/exercise", app.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Reps: 5}, http.StatusBadRequest, "check_violation"},
+		{"zero reps", "/workout/1/exercise", app.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Sets: 3}, http.StatusBadRequest, "check_violation"},
+		{"rpe above 10", "/workout/1/exercise", app.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Sets: 3, Reps: 5, RPE: &badRPE}, http.StatusBadRequest, "check_violation"},
+		{"weight overflow", "/workout/1/exercise", app.WorkoutExerciseCreate{ExerciseID: 1, ExerciseOrder: 2, Sets: 3, Reps: 5, Weight: &tooHeavy}, http.StatusBadRequest, "value_out_of_range"},
+		{"unknown exercise", "/workout/1/exercise", app.WorkoutExerciseCreate{ExerciseID: 999, ExerciseOrder: 2, Sets: 3, Reps: 5}, http.StatusBadRequest, "invalid_reference"},
 		{"unknown workout", "/workout/999/exercise", valid, http.StatusNotFound, "not_found"},
 	}
 	for _, tc := range cases {

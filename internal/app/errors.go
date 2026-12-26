@@ -1,4 +1,4 @@
-package domain
+package app
 
 import (
 	"errors"
@@ -41,9 +41,9 @@ func (e *Error) Unwrap() error {
 	return e.Kind
 }
 
-func (s *Service) translate(err error) error {
+func (b *base) translate(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
-		return s.notFound()
+		return b.notFound()
 	}
 
 	var pgErr *pgconn.PgError
@@ -66,6 +66,10 @@ func (s *Service) translate(err error) error {
 	return err
 }
 
-func (s *Service) notFound() error {
+func (b *base) notFound() error {
 	return ErrNotFound.New("not_found", "resource not found")
+}
+
+func (b *base) workoutExerciseMismatch(workoutExerciseID int32) error {
+	return ErrInvalidInput.New("workout_exercise_mismatch", "workout exercise %d does not belong to this workout", workoutExerciseID)
 }

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"main/internal/domain"
+	"main/internal/app"
 	"main/internal/handlers"
 )
 
@@ -46,7 +46,7 @@ func TestRejectsBadRequests(t *testing.T) {
 			c.callError(tc.method, tc.path, tc.body, tc.want, tc.code)
 		})
 	}
-	var programs []domain.Program
+	var programs []app.Program
 	c.call(http.MethodGet, "/program", nil, http.StatusOK, &programs)
 	if len(programs) != 0 {
 		t.Fatalf("rejected requests created %+v", programs)
@@ -56,7 +56,7 @@ func TestRejectsBadRequests(t *testing.T) {
 func TestDatabaseErrorsHideSchemaDetails(t *testing.T) {
 	c := env.client(t)
 	c.seedPlan()
-	got := c.callError(http.MethodPost, "/workout/1/exercise", domain.WorkoutExerciseCreate{ExerciseID: 999, ExerciseOrder: 1, Sets: 3, Reps: 5}, http.StatusBadRequest, "invalid_reference")
+	got := c.callError(http.MethodPost, "/workout/1/exercise", app.WorkoutExerciseCreate{ExerciseID: 999, ExerciseOrder: 1, Sets: 3, Reps: 5}, http.StatusBadRequest, "invalid_reference")
 	for _, leak := range []string{"workout_exercises", "exercise_id", "999", "fkey"} {
 		if strings.Contains(got.Error, leak) {
 			t.Errorf("error %q exposes %q", got.Error, leak)
@@ -65,7 +65,7 @@ func TestDatabaseErrorsHideSchemaDetails(t *testing.T) {
 }
 
 func TestConfiguredCORSAndSwagger(t *testing.T) {
-	routes := handlers.New(env.service, handlers.Options{AllowedOrigins: []string{"https://app.example"}}).Routes()
+	routes := handlers.New(env.services, handlers.Options{AllowedOrigins: []string{"https://app.example"}}).Routes()
 
 	cases := []struct {
 		origin, want string

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"main/internal/domain"
+	"main/internal/app"
 )
 
 type contextKey int
@@ -27,9 +27,9 @@ func (h *Handler) authenticate(next http.Handler) http.Handler {
 func (h *Handler) bearerUserID(r *http.Request) (int32, error) {
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if !ok || token == "" {
-		return 0, domain.ErrUnauthorized.New("missing_token", "missing bearer token")
+		return 0, app.ErrUnauthorized.New("missing_token", "missing bearer token")
 	}
-	return h.service.Authenticate(token)
+	return h.auth.Authenticate(token)
 }
 
 func (h *Handler) userID(r *http.Request) int32 {
@@ -40,15 +40,15 @@ func (h *Handler) userID(r *http.Request) int32 {
 // @Tags     Auth
 // @Accept   json
 // @Produce  json
-// @Param    data body domain.UserCreate true "input"
-// @Success  201 {object} domain.User
+// @Param    data body app.UserCreate true "input"
+// @Success  201 {object} app.User
 // @Router   /auth/user [post]
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) error {
-	var in domain.UserCreate
+	var in app.UserCreate
 	if err := h.decode(w, r, &in); err != nil {
 		return err
 	}
-	user, err := h.service.Register(r.Context(), in)
+	user, err := h.auth.Register(r.Context(), in)
 	if err != nil {
 		return err
 	}
@@ -60,15 +60,15 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) error {
 // @Tags     Auth
 // @Accept   json
 // @Produce  json
-// @Param    data body domain.UserLogin true "input"
-// @Success  200 {object} domain.TokenPair
+// @Param    data body app.UserLogin true "input"
+// @Success  200 {object} app.TokenPair
 // @Router   /auth/login [post]
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) error {
-	var in domain.UserLogin
+	var in app.UserLogin
 	if err := h.decode(w, r, &in); err != nil {
 		return err
 	}
-	tokens, err := h.service.Login(r.Context(), in)
+	tokens, err := h.auth.Login(r.Context(), in)
 	if err != nil {
 		return err
 	}
@@ -80,15 +80,15 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) error {
 // @Tags     Auth
 // @Accept   json
 // @Produce  json
-// @Param    data body domain.TokenRefresh true "input"
-// @Success  200 {object} domain.TokenPair
+// @Param    data body app.TokenRefresh true "input"
+// @Success  200 {object} app.TokenPair
 // @Router   /auth/refresh [post]
 func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) error {
-	var in domain.TokenRefresh
+	var in app.TokenRefresh
 	if err := h.decode(w, r, &in); err != nil {
 		return err
 	}
-	tokens, err := h.service.Refresh(r.Context(), in)
+	tokens, err := h.auth.Refresh(r.Context(), in)
 	if err != nil {
 		return err
 	}
@@ -100,10 +100,10 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) error {
 // @Tags      Auth
 // @Security  BearerAuth
 // @Produce   json
-// @Success   200 {object} domain.User
+// @Success   200 {object} app.User
 // @Router    /me [get]
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) error {
-	user, err := h.service.GetUser(r.Context(), h.userID(r))
+	user, err := h.auth.GetUser(r.Context(), h.userID(r))
 	if err != nil {
 		return err
 	}

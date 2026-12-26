@@ -1,4 +1,4 @@
-package domain
+package app
 
 import (
 	"context"
@@ -7,6 +7,10 @@ import (
 
 	"main/internal/db"
 )
+
+type CatalogService struct {
+	base
+}
 
 type MuscleCreate struct {
 	Name string `json:"name"`
@@ -28,7 +32,7 @@ type Exercise struct {
 	Muscles []Muscle `json:"muscles,omitempty"`
 }
 
-func (s *Service) CreateMuscle(ctx context.Context, in MuscleCreate) (Muscle, error) {
+func (s *CatalogService) CreateMuscle(ctx context.Context, in MuscleCreate) (Muscle, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return Muscle{}, err
 	}
@@ -39,7 +43,7 @@ func (s *Service) CreateMuscle(ctx context.Context, in MuscleCreate) (Muscle, er
 	return Muscle(row), nil
 }
 
-func (s *Service) ListMuscles(ctx context.Context) ([]Muscle, error) {
+func (s *CatalogService) ListMuscles(ctx context.Context) ([]Muscle, error) {
 	rows, err := s.queries.ListMuscles(ctx)
 	if err != nil {
 		return nil, s.translate(err)
@@ -47,7 +51,7 @@ func (s *Service) ListMuscles(ctx context.Context) ([]Muscle, error) {
 	return s.toMuscles(rows), nil
 }
 
-func (s *Service) ListExercises(ctx context.Context) ([]Exercise, error) {
+func (s *CatalogService) ListExercises(ctx context.Context) ([]Exercise, error) {
 	rows, err := s.queries.ListExercises(ctx)
 	if err != nil {
 		return nil, s.translate(err)
@@ -59,7 +63,7 @@ func (s *Service) ListExercises(ctx context.Context) ([]Exercise, error) {
 	return exercises, nil
 }
 
-func (s *Service) CreateExercise(ctx context.Context, in ExerciseCreate) (Exercise, error) {
+func (s *CatalogService) CreateExercise(ctx context.Context, in ExerciseCreate) (Exercise, error) {
 	if err := s.requireName(&in.Name); err != nil {
 		return Exercise{}, err
 	}
@@ -97,7 +101,7 @@ func (s *Service) CreateExercise(ctx context.Context, in ExerciseCreate) (Exerci
 	return created, nil
 }
 
-func (s *Service) toMuscles(rows []db.Muscle) []Muscle {
+func (s *CatalogService) toMuscles(rows []db.Muscle) []Muscle {
 	muscles := make([]Muscle, 0, len(rows))
 	for _, row := range rows {
 		muscles = append(muscles, Muscle(row))
@@ -105,7 +109,7 @@ func (s *Service) toMuscles(rows []db.Muscle) []Muscle {
 	return muscles
 }
 
-func (s *Service) missingMuscles(ids []int32, found []db.Muscle) []int32 {
+func (s *CatalogService) missingMuscles(ids []int32, found []db.Muscle) []int32 {
 	return slices.DeleteFunc(slices.Clone(ids), func(id int32) bool {
 		return slices.ContainsFunc(found, func(m db.Muscle) bool { return m.ID == id })
 	})

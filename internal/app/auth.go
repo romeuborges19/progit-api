@@ -1,4 +1,4 @@
-package domain
+package app
 
 import (
 	"context"
@@ -27,6 +27,19 @@ const (
 )
 
 var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_.]{3,30}$`)
+
+type AuthService struct {
+	base
+	dummyHash []byte
+}
+
+func newAuthService(shared base) (*AuthService, error) {
+	dummyHash, err := bcrypt.GenerateFromPassword([]byte("dummy password for unknown users"), passwordHashCost)
+	if err != nil {
+		return nil, err
+	}
+	return &AuthService{base: shared, dummyHash: dummyHash}, nil
+}
 
 type User struct {
 	ID        int32  `json:"id"`
@@ -83,7 +96,7 @@ func (u *UserCreate) validate() error {
 	return nil
 }
 
-func (s *Service) Register(ctx context.Context, in UserCreate) (User, error) {
+func (s *AuthService) Register(ctx context.Context, in UserCreate) (User, error) {
 	if err := in.validate(); err != nil {
 		return User{}, err
 	}
@@ -109,7 +122,7 @@ func (s *Service) Register(ctx context.Context, in UserCreate) (User, error) {
 	return s.toUser(row), nil
 }
 
-func (s *Service) Login(ctx context.Context, in UserLogin) (TokenPair, error) {
+func (s *AuthService) Login(ctx context.Context, in UserLogin) (TokenPair, error) {
 	row, err := s.queries.GetUserByUsername(ctx, strings.TrimSpace(in.Username))
 	if errors.Is(err, pgx.ErrNoRows) {
 		bcrypt.CompareHashAndPassword(s.dummyHash, []byte(in.Password))
@@ -124,7 +137,7 @@ func (s *Service) Login(ctx context.Context, in UserLogin) (TokenPair, error) {
 	return s.issueTokenPair(row.ID)
 }
 
-func (s *Service) Refresh(ctx context.Context, in TokenRefresh) (TokenPair, error) {
+func (s *AuthService) Refresh(ctx context.Context, in TokenRefresh) (TokenPair, error) {
 	userID, err := s.parseToken(in.RefreshToken, refreshTokenType)
 	if err != nil {
 		return TokenPair{}, err
@@ -137,11 +150,11 @@ func (s *Service) Refresh(ctx context.Context, in TokenRefresh) (TokenPair, erro
 	return s.issueTokenPair(userID)
 }
 
-func (s *Service) Authenticate(accessToken string) (int32, error) {
+func (s *AuthService) Authenticate(accessToken string) (int32, error) {
 	return s.parseToken(accessToken, accessTokenType)
 }
 
-func (s *Service) GetUser(ctx context.Context, userID int32) (User, error) {
+func (s *AuthService) GetUser(ctx context.Context, userID int32) (User, error) {
 	row, err := s.queries.GetUser(ctx, userID)
 	if err != nil {
 		return User{}, s.translate(err)
@@ -149,7 +162,7 @@ func (s *Service) GetUser(ctx context.Context, userID int32) (User, error) {
 	return s.toUser(row), nil
 }
 
-func (s *Service) issueTokenPair(userID int32) (TokenPair, error) {
+func (s *AuthService) issueTokenPair(userID int32) (TokenPair, error) {
 	access, err := s.signToken(userID, accessTokenType, accessTokenTTL)
 	if err != nil {
 		return TokenPair{}, err
@@ -161,7 +174,7 @@ func (s *Service) issueTokenPair(userID int32) (TokenPair, error) {
 	return TokenPair{AccessToken: access, RefreshToken: refresh}, nil
 }
 
-func (s *Service) signToken(userID int32, tokenType string, ttl time.Duration) (string, error) {
+func (s *AuthService) signToken(userID int32, tokenType string, ttl time.Duration) (string, error) {
 	now := time.Now()
 	claims := tokenClaims{
 		Type: tokenType,
@@ -171,13 +184,13 @@ func (s *Service) signToken(userID int32, tokenType string, ttl time.Duration) (
 			ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 		},
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.jwtSecret)
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(s.config.JWTSecret)
 }
 
-func (s *Service) parseToken(raw, wantType string) (int32, error) {
+func (s *AuthService) parseToken(raw, wantType string) (int32, error) {
 	var claims tokenClaims
 	_, err := jwt.ParseWithClaims(raw, &claims, func(*jwt.Token) (any, error) {
-		return s.jwtSecret, nil
+		return s.config.JWTSecret, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil || claims.Type != wantType {
 		return 0, s.invalidToken()
@@ -190,14 +203,14 @@ func (s *Service) parseToken(raw, wantType string) (int32, error) {
 	return int32(userID), nil
 }
 
-func (s *Service) toUser(row db.User) User {
+func (s *AuthService) toUser(row db.User) User {
 	return User{ID: row.ID, Username: row.Username, FirstName: row.FirstName, LastName: row.LastName}
 }
 
-func (s *Service) invalidCredentials() error {
+func (s *AuthService) invalidCredentials() error {
 	return ErrUnauthorized.New("invalid_credentials", "invalid username or password")
 }
 
-func (s *Service) invalidToken() error {
+func (s *AuthService) invalidToken() error {
 	return ErrUnauthorized.New("invalid_token", "invalid or expired token")
 }

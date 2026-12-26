@@ -3,17 +3,17 @@ package handlers
 import (
 	"net/http"
 
-	"main/internal/domain"
+	"main/internal/app"
 )
 
 // @Summary  Listar exercícios
 // @Tags     Catálogo
 // @Security BearerAuth
 // @Produce  json
-// @Success  200 {array} domain.Exercise
+// @Success  200 {array} app.Exercise
 // @Router   /exercise [get]
 func (h *Handler) listExercises(w http.ResponseWriter, r *http.Request) error {
-	exercises, err := h.service.ListExercises(r.Context())
+	exercises, err := h.catalog.ListExercises(r.Context())
 	if err != nil {
 		return err
 	}
@@ -27,15 +27,15 @@ func (h *Handler) listExercises(w http.ResponseWriter, r *http.Request) error {
 // @Security     BearerAuth
 // @Accept       json
 // @Produce      json
-// @Param        data body domain.ExerciseCreate true "input"
-// @Success      201 {object} domain.Exercise
+// @Param        data body app.ExerciseCreate true "input"
+// @Success      201 {object} app.Exercise
 // @Router       /exercise [post]
 func (h *Handler) createExercise(w http.ResponseWriter, r *http.Request) error {
-	var in domain.ExerciseCreate
+	var in app.ExerciseCreate
 	if err := h.decode(w, r, &in); err != nil {
 		return err
 	}
-	exercise, err := h.service.CreateExercise(r.Context(), in)
+	exercise, err := h.catalog.CreateExercise(r.Context(), in)
 	if err != nil {
 		return err
 	}
@@ -47,10 +47,10 @@ func (h *Handler) createExercise(w http.ResponseWriter, r *http.Request) error {
 // @Tags     Catálogo
 // @Security BearerAuth
 // @Produce  json
-// @Success  200 {array} domain.Muscle
+// @Success  200 {array} app.Muscle
 // @Router   /muscle [get]
 func (h *Handler) listMuscles(w http.ResponseWriter, r *http.Request) error {
-	muscles, err := h.service.ListMuscles(r.Context())
+	muscles, err := h.catalog.ListMuscles(r.Context())
 	if err != nil {
 		return err
 	}
@@ -63,15 +63,15 @@ func (h *Handler) listMuscles(w http.ResponseWriter, r *http.Request) error {
 // @Security BearerAuth
 // @Accept   json
 // @Produce  json
-// @Param    data body domain.MuscleCreate true "input"
-// @Success  201 {object} domain.Muscle
+// @Param    data body app.MuscleCreate true "input"
+// @Success  201 {object} app.Muscle
 // @Router   /muscle [post]
 func (h *Handler) createMuscle(w http.ResponseWriter, r *http.Request) error {
-	var in domain.MuscleCreate
+	var in app.MuscleCreate
 	if err := h.decode(w, r, &in); err != nil {
 		return err
 	}
-	muscle, err := h.service.CreateMuscle(r.Context(), in)
+	muscle, err := h.catalog.CreateMuscle(r.Context(), in)
 	if err != nil {
 		return err
 	}

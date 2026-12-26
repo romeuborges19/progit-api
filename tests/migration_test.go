@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"main/internal/domain"
+	"main/internal/app"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -52,9 +52,9 @@ func TestExerciseNameKeyMergesCaseDuplicates(t *testing.T) {
 	if got := env.ints(t, "SELECT muscle_id FROM exercise_muscles WHERE exercise_id = 1 ORDER BY muscle_id"); !slices.Equal(got, []int32{1, 2}) {
 		t.Fatalf("merged muscles = %v, want [1 2]", got)
 	}
-	c.callError(http.MethodPost, "/exercise", domain.ExerciseCreate{Name: "sUpInO"}, http.StatusConflict, "exercise_already_exists")
+	c.callError(http.MethodPost, "/exercise", app.ExerciseCreate{Name: "sUpInO"}, http.StatusConflict, "exercise_already_exists")
 
-	var exercises []domain.Exercise
+	var exercises []app.Exercise
 	c.call(http.MethodGet, "/exercise", nil, http.StatusOK, &exercises)
 	if len(exercises) != 2 || exercises[0].ID != f.exercise.ID || exercises[0].Name != "Supino" {
 		t.Fatalf("exercises = %+v", exercises)
